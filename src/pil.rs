@@ -499,6 +499,7 @@ pub async fn dongu(ayar: PilAyar, akim_ayari: AkimAyari, durum: PaylasilanPil, m
     let mut bosta_hedef: Option<u64> = None;
     let mut bosta_bozuk = false;
     let mut bosta_giris_yuzde: u8 = 0;
+    let mut onceki_bosta = false;
     match (&kontrol, ayar.aktif) {
         (Some(k), _) => bilgi!("Pil koruması: {} kullanılıyor (%{}-%{})", k.yol.display(), ayar.alt_sinir, ayar.ust_sinir),
         (None, true) => uyari!("Pil koruması: şarj kontrol dosyası bulunamadı, koruma pasif. 'redmi-sunucu pil-test' ile kontrol edin."),
@@ -552,6 +553,10 @@ pub async fn dongu(ayar: PilAyar, akim_ayari: AkimAyari, durum: PaylasilanPil, m
             if bosta {
                 karar_metni = t!("üst sınırda: boşta, şarj aleti besliyor, pil dolmuyor ve boşalmıyor", "at the upper limit: idle, the charger powers the phone, the battery neither charges nor drains").into();
             }
+            if onceki_bosta && !bosta {
+                bilgi!("Pil %{yuzde}: boşta kipi bitti ({neden}).");
+            }
+            onceki_bosta = bosta;
             oku_d.bosta = bosta;
             oku_d.bosta_mv = bosta_hedef.filter(|_| bosta).map(|h| (h / 1000) as u32);
             oku_d.bosta_kullanilabilir = gerilim.is_some() && !bosta_bozuk;
@@ -562,7 +567,7 @@ pub async fn dongu(ayar: PilAyar, akim_ayari: AkimAyari, durum: PaylasilanPil, m
             if son_yazilan != Some(izin) || k.mevcut() != Some(izin) {
                 match k.sarj_ayarla(izin) {
                     Ok(()) => {
-                        if son_yazilan != Some(izin) {
+                        if son_yazilan != Some(izin) && !bosta {
                             bilgi!("Pil %{yuzde}: {neden}");
                         }
                         son_yazilan = Some(izin);

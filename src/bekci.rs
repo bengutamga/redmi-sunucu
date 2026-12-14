@@ -190,6 +190,35 @@ fn internet_var() -> bool {
         .any(|a| TcpStream::connect_timeout(&a, Duration::from_secs(5)).is_ok())
 }
 
+/// Wi-Fi'ı açar/kapar. Önce `cmd wifi`, olmazsa `svc wifi`; sonucu günlüğe yazar.
+async fn wifi_ac_kapa(ac: bool) {
+    let denemeler: [(&str, Vec<&str>); 2] = [
+        ("cmd", vec!["wifi", "set-wifi-enabled", if ac { "enabled" } else { "disabled" }]),
+        ("svc", vec!["wifi", if ac { "enable" } else { "disable" }]),
+    ];
+    for (prog, args) in denemeler {
+        let cikti = tokio::process::Command::new(prog)
+            .args(&args)
+            .stdin(std::process::Stdio::null())
+            .output();
+        match tokio::time::timeout(Duration::from_secs(20), cikti).await {
+            Ok(Ok(o)) if o.status.success() => {
+                bilgi!("Bekçi: Wi-Fi {} ({prog}).", if ac { "açıldı" } else { "kapatıldı" });
+                return;
+            }
+            Ok(Ok(o)) => uyari!(
+                "Bekçi: {prog} {} başarısız ({}): {}{}",
+                args.join(" "),
+                o.status,
+                String::from_utf8_lossy(&o.stdout).trim(),
+                String::from_utf8_lossy(&o.stderr).trim()
+            ),
+            Ok(Err(e)) => uyari!("Bekçi: {prog} çalıştırılamadı: {e}"),
+            Err(_) => uyari!("Bekçi: {prog} {} 20 sn'de bitmedi.", args.join(" ")),
+        }
+    }
+}
+
 fn wifi_ipv4() -> Option<Ipv4Addr> {
     crate::baglanti::adresler().into_iter().find_map(|a| {
         if a.arayuz != "wlan0" {
@@ -595,9 +624,9 @@ impl Bekci {
                     match karar {
                         WifiAdim::Toparla => {
                             uyari!("Bekçi: modeme {} dakikadır ulaşılamıyor, Wi-Fi kapatılıp açılıyor.", s.saturating_sub(basla) / 60);
-                            let _ = tokio::process::Command::new("svc").args(["wifi", "disable"]).status().await;
-                            tokio::time::sleep(Duration::from_secs(4)).await;
-                            let _ = tokio::process::Command::new("svc").args(["wifi", "enable"]).status().await;
+                            wifi_ac_kapa(false).await;
+                            tokio::time::sleep(Duration::from_secs(5)).await;
+                            wifi_ac_kapa(true).await;
                             toparlama += 1;
                             son_toparlama = simdi();
                         }
