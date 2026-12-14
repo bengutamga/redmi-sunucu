@@ -109,6 +109,28 @@ pub struct BekciDurum {
 const EN_COK_KESINTI: usize = 200;
 const IKI_KAPALI_ESIGI: u64 = 180;
 
+/// Telefon açılışta saati ağdan alana kadar eski bir tarih gösterebilir (ör. 2023); o sırada kayıt tutulmaz.
+pub const SAAT_ESIGI: u64 = 1_764_547_200; // 2025-12-01
+pub fn saat_gecerli(s: u64) -> bool {
+    s >= SAAT_ESIGI
+}
+
+/// Telefon (ya da sunucu) kapalı kaldıysa: açık kalmış kesintileri kapanma anında bitir, kapalı süreyi ekle.
+fn acilis_hesabi(kayit: &mut Kayit, s: u64) {
+    if kayit.son_gorulme > 0 && s > kayit.son_gorulme {
+        let son = kayit.son_gorulme;
+        for k in kayit.kesintiler.iter_mut().filter(|k| k.bitis.is_none()) {
+            k.bitis = Some(son.max(k.basla));
+            k.not = t!("(Sonrasında sunucu kapandı.)", "(The server stopped afterwards.)").into();
+        }
+        let planli = kayit.son_yeniden_baslatma >= son.saturating_sub(600);
+        if s - son > IKI_KAPALI_ESIGI && !planli {
+            kayit.kesintiler.push(Kesinti { tur: "kapali".into(), basla: son, bitis: Some(s), ..Default::default() });
+        }
+    }
+    kayit.son_gorulme = s;
+}
+
 pub fn simdi() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
@@ -363,19 +385,10 @@ impl Bekci {
         let dosya = veri.join("bekci.json");
         let mut kayit: Kayit = std::fs::read_to_string(&dosya).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
         let s = simdi();
-        // Telefon (ya da sunucu) kapalı kaldıysa: açık kalmış kesintileri kapanma anında bitir, kapalı süreyi ekle.
-        if kayit.son_gorulme > 0 && s > kayit.son_gorulme {
-            let son = kayit.son_gorulme;
-            for k in kayit.kesintiler.iter_mut().filter(|k| k.bitis.is_none()) {
-                k.bitis = Some(son.max(k.basla));
-                k.not = t!("(Sonrasında sunucu kapandı.)", "(The server stopped afterwards.)").into();
-            }
-            let planli = kayit.son_yeniden_baslatma >= son.saturating_sub(600);
-            if s - son > IKI_KAPALI_ESIGI && !planli {
-                kayit.kesintiler.push(Kesinti { tur: "kapali".into(), basla: son, bitis: Some(s), ..Default::default() });
-            }
+        // Saat henüz eşitlenmediyse (açılışta 2023 gibi) bu hesap dongu() içinde saat düzelince yapılır.
+        if saat_gecerli(s) {
+            acilis_hesabi(&mut kayit, s);
         }
-        kayit.son_gorulme = s;
         let b = Bekci { kayit: Arc::new(Mutex::new(kayit)), durum: Default::default(), dosya, veri: veri.to_path_buf() };
         // service.sh eski sürüme döndüyse haber ver.
         let geri = veri.join("geri-alindi");
@@ -554,6 +567,7 @@ impl Bekci {
         let komut = ayar.guncelleme.yeniden_baslat.clone();
         let mut aralik = tokio::time::interval(Duration::from_secs(30));
         let mut tur: u64 = 0;
+        let mut saat_hazirdi = saat_gecerli(simdi());
         let mut onceki_kablo: Option<bool> = None;
         let mut kablo_kesildi_an: u64 = 0;
         let mut pil_kesinti_basi: Option<u8> = None;
@@ -565,8 +579,18 @@ impl Bekci {
                 _ = aralik.tick() => {}
                 _ = kapat.changed() => break,
             }
-            tur += 1;
             let s = simdi();
+            if !saat_gecerli(s) {
+                continue;
+            }
+            if !saat_hazirdi {
+                saat_hazirdi = true;
+                let mut k = kilit(&self.kayit);
+                if k.son_gorulme < SAAT_ESIGI || s.saturating_sub(k.son_gorulme) > 60 {
+                    acilis_hesabi(&mut k, s);
+                }
+            }
+            tur += 1;
             let a = self.ayar();
 
             // Elektrik: kablo iki okuma üst üste aynıysa kabul edilir.
@@ -714,7 +738,9 @@ impl Bekci {
                 self.kaydet();
             }
         }
-        kilit(&self.kayit).son_gorulme = simdi();
+        if saat_gecerli(simdi()) {
+            kilit(&self.kayit).son_gorulme = simdi();
+        }
         self.kaydet();
     }
 }
@@ -861,6 +887,17 @@ mod testler {
         let kayit = Kayit { son_gorulme: s - 400, son_yeniden_baslatma: s - 450, ..Default::default() };
         std::fs::write(d2.path().join("bekci.json"), serde_json::to_string(&kayit).unwrap()).unwrap();
         assert!(kilit(&Bekci::yeni(d2.path()).kayit).kesintiler.is_empty());
+    }
+
+    #[test]
+    fn acilista_eski_saat_kayit_bozmaz() {
+        // Telefonda görüldü: açılışta saat 2023'tü, Wi-Fi kesintisi "26824 sa" diye kaydedildi.
+        assert!(!saat_gecerli(1_700_726_623)); // 2023-11-23
+        assert!(saat_gecerli(1_797_280_000));
+        let mut k = Kayit { son_gorulme: 1_797_280_000, ..Default::default() };
+        acilis_hesabi(&mut k, 1_797_280_000 + 1000);
+        assert_eq!(k.kesintiler[0].tur, "kapali");
+        assert_eq!(k.kesintiler[0].bitis, Some(1_797_281_000));
     }
 
     #[test]
