@@ -732,9 +732,9 @@ impl Bekci {
                 }
             }
 
-            // Son görülme: 5 dakikada bir diske.
+            // Son görülme: dakikada bir diske (ani kapanmada kapalı süre en çok 1 dk şaşar).
             kilit(&self.kayit).son_gorulme = s;
-            if tur.is_multiple_of(10) {
+            if tur.is_multiple_of(2) {
                 self.kaydet();
             }
         }
