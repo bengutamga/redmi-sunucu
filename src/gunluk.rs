@@ -53,7 +53,7 @@ pub fn zaman_damgasi() -> String {
 }
 
 // Howard Hinnant'ın civil_from_days algoritması.
-fn gunden_tarihe(z: i64) -> (i64, u32, u32) {
+pub(crate) fn gunden_tarihe(z: i64) -> (i64, u32, u32) {
     let z = z + 719468;
     let era = z.div_euclid(146097);
     let doe = z.rem_euclid(146097);

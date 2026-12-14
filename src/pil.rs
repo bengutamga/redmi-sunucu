@@ -144,6 +144,54 @@ pub struct PilDurumu {
     pub akim_dosyasi: Option<String>,
     /// Akım dosyasındaki şu anki değer (mA).
     pub akim_dosya_ma: Option<u32>,
+    /// Boşta kipinde mi (şarj aleti besliyor, pil sabit gerilimde).
+    pub bosta: bool,
+    /// Boşta kipinde pilin tutulduğu gerilim (mV).
+    pub bosta_mv: Option<u32>,
+    /// Boşta kipi bu telefonda kullanılabiliyor mu (gerilim dosyası var ve işe yarıyor).
+    pub bosta_kullanilabilir: bool,
+}
+
+/// Boşta kipi için pilin en yüksek gerilim dosyası (mikrovolt). ACC'nin "voltage control" yöntemi:
+/// sınır pilin o anki gerilimine indirilince şarj aleti telefonu besler, pil o gerilimde kalır.
+/// Redmi Note 10 Pro'da battery_charging_enabled=0 ve force_main_fcc=0 boşta vermedi (ilki şarjı
+/// durdurmadı, ikincisi girişi de kesti); voltage_max=3,91 V'de pil 0 mA ile 80 mA arasında sabit kaldı.
+pub const GERILIM_ADAYLARI: &[&str] = &["battery/voltage_max", "battery/batt_vmax", "battery/voltage_max_design_override"];
+
+#[derive(Debug, Clone)]
+pub struct GerilimKontrol {
+    pub yol: PathBuf,
+    /// Telefonun kendi değeri (geri yazılır).
+    pub ozgun: u64,
+}
+
+impl GerilimKontrol {
+    pub fn oku(&self) -> Option<u64> {
+        oku(&self.yol).and_then(|s| s.parse().ok())
+    }
+    pub fn yaz(&self, uv: u64) -> std::io::Result<()> {
+        std::fs::write(&self.yol, uv.to_string())
+    }
+}
+
+/// Yazılabilen gerilim dosyasını bulur. Özgün değer `kayit` dosyasında saklanır: program boşta kipindeyken
+/// kapanırsa dosyada düşük değer kalır; açılışta saklanan özgün değer kullanılır.
+pub fn gerilim_bul(kok: &Path, kayit: &Path) -> Option<GerilimKontrol> {
+    let yol = GERILIM_ADAYLARI.iter().flat_map(|d| yol_ac(kok, d)).next()?;
+    let simdiki: u64 = oku(&yol)?.parse().ok().filter(|v| *v > 3_000_000)?;
+    let saklanan: Option<u64> = oku(kayit).and_then(|s| s.parse().ok()).filter(|v| *v > 3_000_000);
+    let ozgun = match saklanan {
+        Some(s) if s > simdiki => s,
+        _ => simdiki,
+    };
+    std::fs::write(&yol, simdiki.to_string()).ok()?;
+    let _ = std::fs::write(kayit, ozgun.to_string());
+    Some(GerilimKontrol { yol, ozgun })
+}
+
+/// Boşta kipinde tutulacak gerilim: pilin o anki gerilimi, 10 mV'a yuvarlanıp güvenli aralığa sıkıştırılır.
+pub fn bosta_hedefi(voltaj_uv: u64, ozgun: u64) -> u64 {
+    ((voltaj_uv / 10_000) * 10_000).clamp(3_600_000, 4_350_000).min(ozgun)
 }
 
 /// Kablo takılı mı: bulunan ilk bilgi dosyalarından biri "1" ise takılı.
@@ -439,6 +487,18 @@ pub async fn dongu(ayar: PilAyar, akim_ayari: AkimAyari, durum: PaylasilanPil, m
         None => bilgi!("Şarj akımı sınırı: yazılabilir akım dosyası bulunamadı."),
     }
     let mut akim_uygulandi = false;
+    let gerilim_kaydi = akim_ayari.dosya.with_file_name("pil-ozgun-gerilim.txt");
+    let gerilim = if ayar.aktif && ayar.bosta_kipi && kontrol.is_some() { gerilim_bul(&ayar.sysfs_kok, &gerilim_kaydi) } else { None };
+    if let Some(g) = &gerilim {
+        bilgi!("Boşta kipi: {} kullanılacak (özgün {} mV).", g.yol.display(), g.ozgun / 1000);
+        if g.oku() != Some(g.ozgun) {
+            let _ = g.yaz(g.ozgun);
+        }
+    }
+    // Boşta hedefi (µV); None = normal sınır. bosta_bozuk: boşta kipi işe yaramadı, eski yönteme dönüldü.
+    let mut bosta_hedef: Option<u64> = None;
+    let mut bosta_bozuk = false;
+    let mut bosta_giris_yuzde: u8 = 0;
     match (&kontrol, ayar.aktif) {
         (Some(k), _) => bilgi!("Pil koruması: {} kullanılıyor (%{}-%{})", k.yol.display(), ayar.alt_sinir, ayar.ust_sinir),
         (None, true) => uyari!("Pil koruması: şarj kontrol dosyası bulunamadı, koruma pasif. 'redmi-sunucu pil-test' ile kontrol edin."),
@@ -460,6 +520,44 @@ pub async fn dongu(ayar: PilAyar, akim_ayari: AkimAyari, durum: PaylasilanPil, m
             let (izin, sicak, neden) = karar(&ayar, yuzde, oku_d.sicaklik, sarj_izni, sicak_kesti);
             sicak_kesti = sicak;
             karar_metni = neden.to_string();
+            // Boşta kipi: üst sınırda (sıcaklık değilse) giriş açık kalır, pil gerilimi sabitlenir.
+            let bosta = !izin && !sicak && !bosta_bozuk && gerilim.is_some();
+            if let Some(g) = &gerilim {
+                if bosta && bosta_hedef.is_some() && yuzde >= bosta_giris_yuzde.saturating_add(3) {
+                    uyari!("Boşta kipi işe yaramadı (pil boştayken %{bosta_giris_yuzde}'den %{yuzde}'e çıktı); şarj girişini kesme yöntemine dönülüyor.");
+                    bosta_bozuk = true;
+                }
+                let bosta = bosta && !bosta_bozuk;
+                let hedef = if bosta {
+                    if bosta_hedef.is_none() {
+                        bosta_giris_yuzde = yuzde;
+                    }
+                    *bosta_hedef.get_or_insert_with(|| bosta_hedefi(oku_d.voltaj_mv.unwrap_or(0) as u64 * 1000, g.ozgun))
+                } else {
+                    bosta_hedef = None;
+                    g.ozgun
+                };
+                if g.oku() != Some(hedef) {
+                    match g.yaz(hedef) {
+                        Ok(()) if bosta => bilgi!("Pil %{yuzde}: boşta kipi, pil {} mV'ta tutuluyor (şarj aleti besliyor).", hedef / 1000),
+                        Ok(()) => {}
+                        Err(e) => {
+                            hata!("Gerilim dosyasına yazılamadı ({}): {e}", g.yol.display());
+                            bosta_bozuk = true;
+                        }
+                    }
+                }
+            }
+            let bosta = bosta && !bosta_bozuk;
+            if bosta {
+                karar_metni = t!("üst sınırda: boşta, şarj aleti besliyor, pil dolmuyor ve boşalmıyor", "at the upper limit: idle, the charger powers the phone, the battery neither charges nor drains").into();
+            }
+            oku_d.bosta = bosta;
+            oku_d.bosta_mv = bosta_hedef.filter(|_| bosta).map(|h| (h / 1000) as u32);
+            oku_d.bosta_kullanilabilir = gerilim.is_some() && !bosta_bozuk;
+            // Boşta kipinde şarj girişi açık kalır.
+            let karar_izni = izin;
+            let izin = izin || bosta;
             // Dosyaya sadece değişince ya da başka biri değiştirdiyse yaz.
             if son_yazilan != Some(izin) || k.mevcut() != Some(izin) {
                 match k.sarj_ayarla(izin) {
@@ -475,7 +573,8 @@ pub async fn dongu(ayar: PilAyar, akim_ayari: AkimAyari, durum: PaylasilanPil, m
                     }
                 }
             }
-            sarj_izni = izin;
+            // Karar hafızası boşta kipinde de "şarj yok" kalır (aralıkta beklesin, yeniden şarja geçmesin).
+            sarj_izni = karar_izni;
         } else if kontrol.is_some() {
             karar_metni = t!("pil yüzdesi okunamadı", "could not read the battery level").into();
         }
@@ -508,6 +607,12 @@ pub async fn dongu(ayar: PilAyar, akim_ayari: AkimAyari, durum: PaylasilanPil, m
     // Kapanırken akımı özgün değere döndür.
     if let (Some(a), true) = (&akim, akim_uygulandi) {
         let _ = a.yaz(a.ozgun);
+    }
+    // Kapanırken pilin gerilim sınırını telefonun kendi değerine döndür.
+    if let Some(g) = &gerilim {
+        if g.oku() != Some(g.ozgun) {
+            let _ = g.yaz(g.ozgun);
+        }
     }
     // Kapanırken şarjı mutlaka aç: telefon kapalı kalıp ölmesin.
     if let Some(k) = &kontrol {
@@ -710,6 +815,72 @@ mod testler {
         tx.send(true).unwrap();
         is.await.unwrap();
         assert_eq!(std::fs::read_to_string(b.join("charging_enabled")).unwrap(), "1");
+    }
+
+    #[tokio::test]
+    async fn bosta_kipi_gerilimi_sabitler() {
+        let d = tempfile::tempdir().unwrap();
+        let b = d.path().join("battery");
+        std::fs::create_dir_all(&b).unwrap();
+        std::fs::write(b.join("capacity"), "85").unwrap();
+        std::fs::write(b.join("temp"), "300").unwrap();
+        std::fs::write(b.join("voltage_now"), "4012345").unwrap();
+        std::fs::write(b.join("input_suspend"), "0").unwrap();
+        // Önceki çalışmadan düşük değer kalmış; özgün değer kayıtta.
+        std::fs::write(b.join("voltage_max"), "3900000").unwrap();
+        std::fs::write(d.path().join("pil-ozgun-gerilim.txt"), "4470000").unwrap();
+        let mut a = ayar(d.path());
+        a.aralik_sn = 1;
+        let durum: PaylasilanPil = Default::default();
+        let (tx, rx) = tokio::sync::watch::channel(false);
+        let is = tokio::spawn(dongu(a.clone(), AkimAyari::yukle(d.path()), durum.clone(), rx));
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        // %85 > %80: giriş açık kalır, gerilim o anki gerilime iner.
+        assert_eq!(std::fs::read_to_string(b.join("input_suspend")).unwrap(), "0");
+        assert_eq!(std::fs::read_to_string(b.join("voltage_max")).unwrap(), "4010000");
+        {
+            let p = durum.lock().unwrap();
+            assert!(p.bosta && !p.sarj_izni && p.bosta_mv == Some(4010));
+        }
+        // Pil boştayken 3 puan artarsa (%88) boşta işe yaramıyor sayılır: giriş kesilir, gerilim geri gelir.
+        std::fs::write(b.join("capacity"), "88").unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(1300)).await;
+        assert_eq!(std::fs::read_to_string(b.join("input_suspend")).unwrap(), "1");
+        assert_eq!(std::fs::read_to_string(b.join("voltage_max")).unwrap(), "4470000");
+        assert!(!durum.lock().unwrap().bosta);
+        tx.send(true).unwrap();
+        is.await.unwrap();
+        assert_eq!(std::fs::read_to_string(b.join("input_suspend")).unwrap(), "0");
+        assert_eq!(std::fs::read_to_string(b.join("voltage_max")).unwrap(), "4470000");
+
+        // Sıcaklıkta boşta değil, giriş kesilir. Boşta kapalıysa eski yöntem.
+        std::fs::write(b.join("capacity"), "85").unwrap();
+        std::fs::write(b.join("temp"), "470").unwrap();
+        let (tx, rx) = tokio::sync::watch::channel(false);
+        let durum: PaylasilanPil = Default::default();
+        let is = tokio::spawn(dongu(a.clone(), AkimAyari::yukle(d.path()), durum.clone(), rx));
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert_eq!(std::fs::read_to_string(b.join("input_suspend")).unwrap(), "1");
+        assert_eq!(std::fs::read_to_string(b.join("voltage_max")).unwrap(), "4470000");
+        tx.send(true).unwrap();
+        is.await.unwrap();
+        std::fs::write(b.join("temp"), "300").unwrap();
+        a.bosta_kipi = false;
+        let (tx, rx) = tokio::sync::watch::channel(false);
+        let is = tokio::spawn(dongu(a, AkimAyari::yukle(d.path()), durum.clone(), rx));
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert_eq!(std::fs::read_to_string(b.join("input_suspend")).unwrap(), "1");
+        assert!(!durum.lock().unwrap().bosta);
+        tx.send(true).unwrap();
+        is.await.unwrap();
+    }
+
+    #[test]
+    fn bosta_hedef_sinirlari() {
+        assert_eq!(bosta_hedefi(4_012_345, 4_470_000), 4_010_000);
+        assert_eq!(bosta_hedefi(0, 4_470_000), 3_600_000);
+        assert_eq!(bosta_hedefi(4_500_000, 4_470_000), 4_350_000);
+        assert_eq!(bosta_hedefi(4_300_000, 4_200_000), 4_200_000);
     }
 
     #[test]

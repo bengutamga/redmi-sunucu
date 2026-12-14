@@ -338,6 +338,19 @@
       <div class="kart"><h2><svg class="ik"><use href="#i-sunucu"/></svg>Servisler</h2><div id="servisler" class="etiket">-</div></div>
       <div class="kart"><h2><svg class="ik"><use href="#i-dunya"/></svg>Ağ adresleri</h2><div id="adresler" class="etiket">-</div></div>
     </div>
+    <div class="kart" id="bekciKart" style="margin-top:14px">
+      <h2><svg class="ik"><use href="#i-sunucu"/></svg>Bekçi ve bakım <span class="sag"><span class="cip" id="bekciRozet"><span class="nokta"></span><span>-</span></span></span></h2>
+      <div class="satirlar" id="bekciDurum"></div>
+      <details style="margin-top:10px"><summary class="etiket">Kesintiler</summary><div id="bekciKesintiler" style="margin-top:6px"></div></details>
+      <details style="margin-top:8px"><summary class="etiket">Ayarlar</summary>
+        <p class="etiket" style="margin:8px 0 6px">Dışarıdan bekçi: Healthchecks.io'da ücretsiz hesap aç, bir kontrol ekle ve verdiği ping adresini buraya yapıştır. Telefon ya da ev interneti düşünce o site sana e-posta atar.</p>
+        <div class="araclar"><input id="bekciAdres" type="url" style="flex:1;min-width:240px" placeholder="https://hc-ping.com/…" autocomplete="off"><input id="bekciDk" type="number" min="1" max="60" style="width:80px"><span class="etiket">dakikada bir</span></div>
+        <label class="anahtar" style="margin-top:10px"><input type="checkbox" id="bekciWifi"><span class="kol"></span><span>Modeme ulaşılamazsa Wi-Fi'yi kapatıp aç</span></label>
+        <label class="anahtar" style="margin-top:6px"><input type="checkbox" id="bekciYeniden"><span class="kol"></span><span>İşe yaramazsa telefonu yeniden başlat <span class="etiket">(6 saatte en çok bir)</span></span></label>
+        <label class="anahtar" style="margin-top:6px"><input type="checkbox" id="bekciBakim"><span class="kol"></span><span>Haftalık bakım <span class="etiket">(iş yoksa yt-dlp güncellenir, telefon yeniden başlar)</span></span></label>
+        <div class="araclar" style="margin-top:8px"><select id="bekciGun"></select><select id="bekciSaat"></select><button id="bekciKaydet" class="birincil">Kaydet</button></div>
+      </details>
+    </div>
   </section>
 
   <!-- DOSYALAR -->
@@ -763,6 +776,16 @@ const EN_METIN = {
 "Telefonu yeniden başlat": "Restart the phone",
 "Sürüm notları": "Release notes",
 "Ağ adresleri": "Network addresses",
+"Bekçi ve bakım": "Watchdog and maintenance",
+"Kesintiler": "Outages",
+"Ayarlar": "Settings",
+"Dışarıdan bekçi: Healthchecks.io'da ücretsiz hesap aç, bir kontrol ekle ve verdiği ping adresini buraya yapıştır. Telefon ya da ev interneti düşünce o site sana e-posta atar.": "External monitor: open a free account on Healthchecks.io, add a check and paste its ping URL here. If the phone or the home internet goes down, that site e-mails you.",
+"dakikada bir": "minute interval",
+"Modeme ulaşılamazsa Wi-Fi'yi kapatıp aç": "Turn Wi-Fi off and on if the router cannot be reached",
+"İşe yaramazsa telefonu yeniden başlat": "Restart the phone if that does not help",
+"(6 saatte en çok bir)": "(at most once in 6 hours)",
+"Haftalık bakım": "Weekly maintenance",
+"(iş yoksa yt-dlp güncellenir, telefon yeniden başlar)": "(when idle, yt-dlp is updated and the phone restarts)",
 "Telefondaki Sunucu klasörü · dosyaları sürükleyip bırakarak da yükleyebilirsin": "The Server folder on the phone · you can also upload by dragging and dropping files",
 "Bu klasörde ve altında ara…": "Search in this folder and below…",
 "Yükle": "Upload",
@@ -968,7 +991,7 @@ async function durumYukle() {
   $('#pilSarj').textContent = (TR[p.durum] || p.durum || '-') + (p.kablo === true ? (['USB', 'USB_CDP'].includes(p.kaynak) ? L(' · kablo: bilgisayar USB', ' · cable: computer USB') : L(' · kablo takılı', ' · cable plugged in')) : p.kablo === false ? L(' · kablo yok', ' · no cable') : '');
   $('#pilSicak').textContent = p.sicaklik != null ? p.sicaklik.toFixed(1) + ' °C' : '-';
   $('#pilSicak').className = p.sicaklik >= 45 ? 'kirmizi' : p.sicaklik >= 40 ? 'sari' : '';
-  $('#pilKoruma').innerHTML = p.koruma_aktif ? (p.sarj_izni ? L('<span class="yesil">açık · şarj izinli</span>', '<span class="yesil">on · charging allowed</span>') : L('<span class="yesil">açık · şarj kesik</span>', '<span class="yesil">on · charging cut</span>')) : L('<span class="etiket">kapalı</span>', '<span class="etiket">off</span>');
+  $('#pilKoruma').innerHTML = p.koruma_aktif && p.bosta ? L('<span class="yesil">açık · boşta</span>', '<span class="yesil">on · idle</span>') + (p.bosta_mv ? ' (' + (p.bosta_mv / 1000).toFixed(2) + ' V)' : '') : p.koruma_aktif ? (p.sarj_izni ? L('<span class="yesil">açık · şarj izinli</span>', '<span class="yesil">on · charging allowed</span>') : L('<span class="yesil">açık · şarj kesik</span>', '<span class="yesil">on · charging cut</span>')) : L('<span class="etiket">kapalı</span>', '<span class="etiket">off</span>');
   $('#pilGiris').textContent = p.giris_akim_ma != null && p.kablo ? (p.giris_akim_ma / 1000).toFixed(2) + ' A' : '-';
   $('#pilAkimBilgi').textContent = p.akim_dosyasi ? L('Dosya: ', 'File: ') + p.akim_dosyasi + L(' · şu an ', ' · now ') + (p.akim_dosya_ma != null ? p.akim_dosya_ma + ' mA' : '?') + (p.akim_siniri_ma ? L(' · sınır ', ' · limit ') + p.akim_siniri_ma + ' mA' : L(' · sınır yok', ' · no limit')) : L('Bu telefonda yazılabilir akım dosyası bulunamadı; sınır uygulanamaz.', 'No writable current file was found on this phone; the limit cannot be applied.');
   if (document.activeElement !== $('#pilAkim')) $('#pilAkim').value = p.akim_siniri_ma || 0;
@@ -990,6 +1013,7 @@ async function durumYukle() {
     : L('<div class="etiket">Henüz ekli servis yok.</div>', '<div class="etiket">No services added yet.</div>');
   window._kok = d.dosya_klasoru;
   gunGoster(d.guncelleme || {});
+  if (sekme === 'durum') bekciYukle().catch(() => {});
   const u = d.uzak || {};
   const UR = { bagli:[L('Bağlı', 'Connected'),'yesil'], giris_gerekli:[L('Giriş gerekli', 'Login required'),'sari'], baslatiliyor:[L('Başlatılıyor', 'Starting'),'sari'], durdu:[L('Durdu', 'Stopped'),'sari'], kapali:[L('Kapalı', 'Off'),''], hata:[L('Hata', 'Error'),'kirmizi'] };
   const ur = UR[u.durum] || ['-',''];
@@ -1867,6 +1891,40 @@ async function telefonYukle() { await Promise.all([bildirimYukle(), smsVeri.leng
 $('#smsAra').oninput = smsCiz;
 $('#smsYenile').onclick = () => smsYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
 $('#bilYenile').onclick = () => bildirimYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
+// ---------- Bekçi ve bakım ----------
+const GUNLER = [L('Pazartesi', 'Monday'), L('Salı', 'Tuesday'), L('Çarşamba', 'Wednesday'), L('Perşembe', 'Thursday'), L('Cuma', 'Friday'), L('Cumartesi', 'Saturday'), L('Pazar', 'Sunday')];
+$('#bekciGun').innerHTML = GUNLER.map((g, i) => `<option value="${i}">${g}</option>`).join('');
+$('#bekciSaat').innerHTML = Array.from({ length: 24 }, (_, s) => `<option value="${s}">${String(s).padStart(2, '0')}:00</option>`).join('');
+const KESINTI_AD = { internet: L('İnternet (sağlayıcı)', 'Internet (provider)'), wifi: 'Wi-Fi', elektrik: L('Elektrik / şarj', 'Power / charging'), kapali: L('Sunucu kapalı', 'Server off') };
+function tarihSaat(t) { const d = new Date(t * 1000); return d.toLocaleString(EN ? 'en-GB' : 'tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+let bekciAyarYuklendi = false;
+async function bekciYukle() {
+  const b = await (await api('/api/bekci')).json();
+  const d = b.durum || {}, a = b.ayar || {};
+  const iyi = d.internet === true, bilinmiyor = d.internet == null;
+  cipAyarla($('#bekciRozet'), bilinmiyor ? L('Bekleniyor', 'Waiting') : iyi ? L('İnternet var', 'Online') : L('İnternet yok', 'Offline'), bilinmiyor ? '' : iyi ? 'yesil' : 'kirmizi');
+  const evet = v => v == null ? '-' : v ? L('<span class="yesil">var</span>', '<span class="yesil">yes</span>') : L('<span class="kirmizi">yok</span>', '<span class="kirmizi">no</span>');
+  const ping = !a.ping_adresi ? L('<span class="etiket">kapalı (adres girilmedi)</span>', '<span class="etiket">off (no address)</span>') : d.ping_hata ? '<span class="kirmizi">' + kacis(d.ping_hata) + '</span>' : d.ping_son ? L('son istek ', 'last ping ') + kacis(d.ping_son) : L('bekleniyor', 'waiting');
+  $('#bekciDurum').innerHTML = `<div><span>${L('Wi-Fi adresi', 'Wi-Fi address')}</span><span>${evet(d.wifi_ip)}</span></div>` +
+    `<div><span>${L('Modem', 'Router')}${d.modem_adresi ? ' (' + kacis(d.modem_adresi) + ')' : ''}</span><span>${evet(d.modem)}</span></div>` +
+    `<div><span>${L('Dışarıdan bekçi', 'External monitor')}</span><span>${ping}</span></div>` +
+    `<div><span>${L('Bakım', 'Maintenance')}</span><span>${a.haftalik_bakim ? GUNLER[a.bakim_gunu] + ' ' + String(a.bakim_saati).padStart(2, '0') + ':00 · ' + kacis(d.bakim_notu || '') : L('kapalı', 'off')}</span></div>`;
+  const k = b.kesintiler || [];
+  $('#bekciKesintiler').innerHTML = k.length ? k.map(x => `<div class="satir"><div class="orta"><div class="ad">${kacis(KESINTI_AD[x.tur] || x.tur)}</div><div class="etiket">${tarihSaat(x.basla)} → ${x.bitis ? tarihSaat(x.bitis) + ' · ' + sure(x.bitis - x.basla) : L('sürüyor', 'ongoing')}${x.not ? ' · ' + kacis(x.not) : ''}</div></div></div>`).join('')
+    : L('<div class="etiket">Kayıtlı kesinti yok.</div>', '<div class="etiket">No outages recorded.</div>');
+  if (!bekciAyarYuklendi) {
+    bekciAyarYuklendi = true;
+    $('#bekciAdres').value = a.ping_adresi || ''; $('#bekciDk').value = a.ping_dk || 5;
+    $('#bekciWifi').checked = !!a.wifi_bekcisi; $('#bekciYeniden').checked = !!a.yeniden_baslatabilir; $('#bekciBakim').checked = !!a.haftalik_bakim;
+    $('#bekciGun').value = a.bakim_gunu ?? 6; $('#bekciSaat').value = a.bakim_saati ?? 4;
+  }
+}
+$('#bekciKaydet').onclick = async () => {
+  try {
+    await postJson('/api/bekci', { ping_adresi: $('#bekciAdres').value.trim(), ping_dk: parseInt($('#bekciDk').value || '5', 10), wifi_bekcisi: $('#bekciWifi').checked, yeniden_baslatabilir: $('#bekciYeniden').checked, haftalik_bakim: $('#bekciBakim').checked, bakim_gunu: parseInt($('#bekciGun').value, 10), bakim_saati: parseInt($('#bekciSaat').value, 10) });
+    mesaj(L('Kaydedildi', 'Saved')); bekciYukle().catch(() => {});
+  } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
+};
 $('#pilAkimKaydet').onclick = async () => { try { await postJson('/api/pil/akim', { ma: parseInt($('#pilAkim').value || '0', 10) }); mesaj(L('Kaydedildi', 'Saved')); durumYukle(); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); } };
 
 // ---------- Beyin ----------

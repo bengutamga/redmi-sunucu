@@ -113,7 +113,10 @@ Panel şifrelidir. Ev ağında bağlantı şifrelenmez (HTTP). Dışarıdan eri�
 
 ## Yol haritası
 
-- YouTube/Instagram indirme (yt-dlp; Android'de çalışması denenecek)
+- Telegram'dan sunucuya dosya kaydetme, sabah bülteni
+- Ağ sürücüsü (WebDAV) ve televizyona yayın (DLNA), rclone ile
+- Tailscale çıkış noktası
+- GitHub depolarının gece yedeği
 
 ## Lisans
 

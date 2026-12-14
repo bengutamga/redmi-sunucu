@@ -21,6 +21,33 @@ if [ ! -f "$VERI/ayar-yok-kablosuz-adb" ] && [ "$(getprop service.adb.tcp.port)"
   stop adbd; start adbd
 fi
 
+# Güncellemeyi geri alma: customize.sh yeni sürümü kurarken çalışan sürümü $VERI/onceki-modul'e
+# yedekleyip deneme-surum yazar. Yeni sürüm 2 dakika sağlam çalışınca kendisi deneme-tamam yazar.
+# 10 dakikada yazılmazsa eski sürüm geri konur ve telefon yeniden başlatılır (bir kez).
+if [ -f "$VERI/deneme-surum" ] && [ -f "$VERI/onceki-modul/redmi-sunucu" ]; then
+  rm -f "$VERI/deneme-tamam"
+  (
+    i=0
+    while [ $i -lt 60 ] && [ ! -f "$VERI/deneme-tamam" ]; do sleep 10; i=$((i+1)); done
+    if [ -f "$VERI/deneme-tamam" ]; then
+      rm -f "$VERI/deneme-surum" "$VERI/deneme-tamam"
+      rm -rf "$VERI/bozuk-modul"
+    else
+      YENI=$(cat "$VERI/deneme-surum")
+      ESKI=$(grep '^version=' "$VERI/onceki-modul/module.prop" | cut -d= -f2)
+      rm -f "$VERI/deneme-surum"
+      rm -rf "$VERI/geri-modul" "$VERI/bozuk-modul"
+      if cp -a "$VERI/onceki-modul" "$VERI/geri-modul" && mv "$MODDIR" "$VERI/bozuk-modul" && mv "$VERI/geri-modul" "$MODDIR"; then
+        echo "$YENI|$ESKI|$(date +%s)" > "$VERI/geri-alindi"
+        echo "--- $(date) $YENI 10 dk içinde sağlam açılmadı, $ESKI geri kondu" >> "$VERI/cikti.txt"
+        sync; sleep 2; reboot
+      else
+        echo "--- $(date) geri alma başarısız" >> "$VERI/cikti.txt"
+      fi
+    fi
+  ) &
+fi
+
 (
   while true; do
     # Çıktı dosyası büyümesin

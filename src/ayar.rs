@@ -44,6 +44,10 @@ pub struct PilAyar {
     pub aralik_sn: u64,
     /// Elle seçilmiş şarj kontrol dosyası. Boşsa otomatik bulunur.
     pub kontrol_dosyasi: Option<String>,
+    /// Boşta kipi: üst sınırda şarj girişini kesmek yerine pilin en yüksek gerilimini o anki
+    /// gerilime indirir; telefon şarj aletinden beslenir, pil ne dolar ne boşalır.
+    /// Dosya yoksa ya da işe yaramazsa eski yönteme (girişi kesme) dönülür.
+    pub bosta_kipi: bool,
     /// sysfs kökü (test için değiştirilebilir).
     pub sysfs_kok: PathBuf,
 }
@@ -238,6 +242,7 @@ impl Default for PilAyar {
             max_sicaklik: 45.0,
             aralik_sn: 30,
             kontrol_dosyasi: None,
+            bosta_kipi: true,
             sysfs_kok: PathBuf::from("/sys/class/power_supply"),
         }
     }

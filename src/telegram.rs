@@ -574,6 +574,11 @@ impl Telegram {
         self.klasor.join("gonderilecek")
     }
 
+    /// Bitmemiş iş var mı (bakımda yeniden başlatmamak için).
+    pub fn suren_is_var(&self) -> bool {
+        kilit(&self.isler).iter().any(|x| !matches!(x.durum.as_str(), "bitti" | "hata" | "iptal" | "secim"))
+    }
+
     pub fn isleri_temizle(&self) {
         kilit(&self.isler).retain(|x| !matches!(x.durum.as_str(), "bitti" | "hata" | "iptal"));
     }

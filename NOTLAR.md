@@ -1,3 +1,15 @@
+## v0.9.19 — Watchdog, idle charging, update rollback / Bekçi, pil boşta kipi, güncellemeyi geri alma
+
+- **Battery idle mode:** at the upper limit the charger now powers the phone and the battery is held at its current voltage (battery `voltage_max` is lowered to it), instead of cutting the charger and letting the battery drain 80→40→80. Heat still cuts the charger. If the battery keeps charging in idle mode, the old method comes back by itself. `bosta_kipi = false` under `[pil]` turns it off.
+- **Watchdog (Status → "Watchdog and maintenance" card):**
+  - External monitor: paste a Healthchecks.io ping URL; the phone pings it every few minutes, and that site e-mails you when the phone or the home internet goes down.
+  - Wi-Fi watchdog: if the router cannot be reached for 3 minutes, Wi-Fi is turned off and on (at most 3 times); if that does not help within 20 minutes, the phone restarts (at most once in 6 hours, never on battery power). If the router is reachable but the internet is not, nothing is done: it is the provider.
+  - Outage log: internet, Wi-Fi, power (no power through the charging cable) and the times the server was off are recorded and summed up on Telegram when the internet returns.
+  - Weekly maintenance: on the chosen night (default Sunday 04:00), when nothing is running, yt-dlp is updated and the phone restarts. yt-dlp is also checked daily at 05:00.
+- **Update rollback:** when a new version is installed, the running one is kept in `/data/adb/redmi-sunucu/onceki-modul`. If the new version does not answer for 2 minutes within 10 minutes of starting, the old one is put back and the phone restarts once; Telegram reports it.
+- **Türkçe:** Pil üst sınırda artık boşta kalır: şarj aleti telefonu besler, pil o anki geriliminde tutulur (ne dolar ne boşalır); önceki gibi 80→40→80 dönmez. Durum sekmesinde "Bekçi ve bakım" kartı: dışarıdan bekçi (Healthchecks.io), Wi-Fi bekçisi, kesinti kaydı (internet, Wi-Fi, elektrik, sunucu kapalı) ve Telegram özeti, haftalık bakım. Yeni sürüm 10 dakika içinde sağlam açılmazsa eski sürüme kendiliğinden dönülür.
+- Denendi (telefonda, sunucu dondurularak temiz ölçüm): `battery_charging_enabled=0` şarjı durdurmadı (pil −250 mA ile doldu); `force_main_fcc=0` girişi de kesti (pil boşaldı); `voltage_max=3,91 V` ile pil 0 mA ile −80 mA arasında sabit kaldı, "Not charging" göründü. Boşta kipi bu yüzden gerilim sınırıyla yapıldı.
+
 ## v0.9.18 — Panel login page with "Remember me" / "Beni hatırla" girişi
 
 - The panel now has its own login page instead of the browser's password popup. Tick **Remember me** and the browser stays logged in for 180 days; without it the login lasts until the browser is closed (at most 12 hours). A **Log out** button is at the top right. The login cookie is signed with the panel password, so changing the password logs out every browser. Scripts and `curl -u user:password` keep working as before (HTTP Basic).

@@ -1,6 +1,6 @@
 [package]
 name = "redmi-sunucu"
-version = "0.9.18"
+version = "0.9.19"
 edition = "2021"
 description = "Ekransız Android telefonu ev sunucusuna çeviren yönetici program"
 license = "MIT"

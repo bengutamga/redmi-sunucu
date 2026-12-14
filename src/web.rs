@@ -42,6 +42,7 @@ pub struct Durum {
     pub kopru: crate::kopru::Kopru,
     pub rss: crate::rss::Rss,
     pub islemler: crate::islem::Islemler,
+    pub bekci: crate::bekci::Bekci,
     pub onizleme: crate::onizleme::Onizleme,
     pub paylasimlar: crate::paylas::Paylasimlar,
     pub baslangic: Instant,
@@ -129,6 +130,7 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/sms", get(api_sms))
         .route("/api/bildirimler", get(api_bildirimler))
         .route("/api/pil/akim", post(api_pil_akim))
+        .route("/api/bekci", get(api_bekci).post(api_bekci_ayarla))
         .route("/api/dil", post(api_dil))
         .route("/api/beyin", get(api_beyin).post(api_beyin_ayarla))
         .route("/api/beyin/anahtar", get(api_beyin_anahtar).post(api_beyin_anahtar_yenile))
@@ -1359,6 +1361,15 @@ struct AkimIstek {
 
 async fn api_pil_akim(State(d): State<Durum>, Json(i): Json<AkimIstek>) -> Result<impl IntoResponse, Hata> {
     d.akim_ayari.ayarla(i.ma).map_err(kotu)?;
+    Ok(Json(serde_json::json!({ "tamam": true })))
+}
+
+async fn api_bekci(State(d): State<Durum>) -> impl IntoResponse {
+    ([(header::CACHE_CONTROL, "no-store")], Json(d.bekci.panel_bilgisi()))
+}
+
+async fn api_bekci_ayarla(State(d): State<Durum>, Json(a): Json<crate::bekci::BekciAyar>) -> Result<impl IntoResponse, Hata> {
+    d.bekci.ayarla(a).map_err(kotu)?;
     Ok(Json(serde_json::json!({ "tamam": true })))
 }
 

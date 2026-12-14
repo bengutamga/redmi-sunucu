@@ -7,6 +7,7 @@ mod baglanti;
 mod denetci;
 #[macro_use]
 mod gunluk;
+mod bekci;
 mod bulut;
 mod dns;
 mod ekran;
@@ -240,6 +241,13 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         }
     };
     bilgi!("Panel hazır: port {} ({dinleme}). Klasör: {}", ayar.port, ayar.dosya_klasoru.display());
+    let bekci = bekci::Bekci::yeni(&veri_klasoru);
+    tokio::spawn(bekci.clone().dongu(
+        ayar.clone(),
+        pil_durumu.clone(),
+        bekci::Isler { telegram: telegram.clone(), video: video.clone(), islemler: islemler.clone(), indirici: indirici.clone() },
+        kapat_rx.clone(),
+    ));
     for a in baglanti::adresler() {
         bilgi!("  {} {} ({})", a.arayuz, a.ip, a.tur);
     }
@@ -268,6 +276,7 @@ async fn calistir_async(mut ayar: ayar::Ayar, ayar_yolu: PathBuf) -> i32 {
         beyin,
         rss,
         islemler,
+        bekci,
         onizleme: onizleme::Onizleme::yeni(&veri_klasoru),
         paylasimlar: paylas::Paylasimlar::yeni(&veri_klasoru),
         baslangic: Instant::now(),
