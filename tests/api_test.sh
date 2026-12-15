@@ -69,6 +69,8 @@ curl -s "${A[@]}" "$BASE/api/dosyalar?yol=klasor1" | grep -q '"buyuk.bin"' && ok
 [ "$(kod "${A[@]}" -H 'Content-Type: application/json' -d '{"yol":"buyuk.bin"}' "$BASE/api/sil")" = "200" ] && ok "dosya silme" || fail "dosya silme"
 curl -s "${A[@]}" "$BASE/api/dosyalar?yol=" | grep -q '"buyuk.bin"' && fail "silinen dosya hâlâ listede" || ok "silinen dosya listede yok"
 
+# Kasa klasörü bu makinede oluşturulur; sunucu başka cihazdaysa (emülatör) bu bölüm atlanır, orada emulator_test.sh kendisi dener.
+if [ "${KASA_YEREL:-0}" = 1 ]; then
 echo "-- Projeler (Beyin kasasındaki proje kartları)"
 KASA="$GECICI/kasa"; mkdir -p "$KASA/P/Lan" "$KASA/.cop"
 printf -- '---\ntur: proje-karti\nad: "LanBeam"\nplatform: "Android + Windows"\ndurum: yayında\nindir: https://ornek.example/r\nnot: "[[LanBeam]]"\n---\n# Kart\n' > "$KASA/P/Lan/LanBeam-Kart.md"
@@ -84,6 +86,7 @@ curl -s "${A[@]}" "$BASE/api/projeler/not?ad=claudesuz-rehber" | grep -q 'Rehber
 [ "$(kod "${A[@]}" "$BASE/api/projeler/not?yol=../../../../etc/passwd.md")" = "400" ] && ok "kasa dışı not engelli" || fail "kasa dışı not"
 [ "$(kod "${A[@]}" "$BASE/api/projeler/not?yol=.cop/Eski-Kart.md")" = "400" ] && ok "gizli klasör notu engelli" || fail "gizli klasör notu"
 [ "$(kod "$BASE/api/projeler")" = "401" ] && ok "girişsiz projeler 401" || fail "girişsiz projeler"
+fi
 
 RAPOR="$(curl -s "${A[@]}" "$BASE/api/hata-raporu")"
 grep -q "HATA RAPORU" <<< "$RAPOR" && ok "hata raporu" || fail "hata raporu"

@@ -64,7 +64,7 @@ for i in $(seq 1 50); do curl -s http://127.0.0.1:18080/saglik >/dev/null && bre
 SIFRE="$("$PROG" sifre --ayar "$D/ayar.toml" | sed -n 's/^Şifre: //p')"
 [ -n "$SIFRE" ] || { echo "KALDI: şifre üretilmedi"; exit 1; }
 echo "  GEÇTİ: şifre üretildi"
-bash "$(dirname "$0")/api_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
+KASA_YEREL=1 bash "$(dirname "$0")/api_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
 KONTROL_MAGISK="grep -q 'install-module $D/redmi-sunucu-v9.9.9.zip' '$D/magisk.log'" KONTROL_YENIDEN="test -f '$D/yeniden'" \
   bash "$(dirname "$0")/guncelleme_test.sh" http://127.0.0.1:18080 admin "$SIFRE"
 test -f "$D/redmi-sunucu-v9.9.9.zip" && { echo "KALDI: geçici zip silinmedi"; exit 1; } || echo "  GEÇTİ: geçici zip silindi"
