@@ -134,6 +134,8 @@ pub fn yonlendirici(durum: Durum) -> Router {
         .route("/api/dil", post(api_dil))
         .route("/api/beyin", get(api_beyin).post(api_beyin_ayarla))
         .route("/api/beyin/anahtar", get(api_beyin_anahtar).post(api_beyin_anahtar_yenile))
+        .route("/api/projeler", get(api_projeler))
+        .route("/api/projeler/not", get(api_projeler_not))
         .route("/api/ekran", get(api_ekran))
         .route("/api/ekran/akis", get(api_ekran_akis))
         .route("/api/ekran/dokun", post(api_ekran_dokun))
@@ -328,7 +330,8 @@ button{{width:100%;padding:12px;border:0;border-radius:9px;background:#3b82f6;co
 <label for="k">{kullanici}</label><input id="k" type="text" name="kullanici" autocomplete="username" autocapitalize="none" required autofocus>
 <label for="s">{sifre}</label><input id="s" type="password" name="sifre" autocomplete="current-password" required>
 <label class="kutu"><input type="checkbox" name="hatirla" value="1" checked>{hatirla}</label>
-<button type="submit">{gir}</button></form></body></html>"#,
+<button type="submit">{gir}</button></form>
+<script>if(location.hash)document.forms[0].action="/giris"+location.hash</script></body></html>"#,
         dil = if crate::dil::en() { "en" } else { "tr" },
         kullanici = t!("Kullanıcı adı", "Username"),
         sifre = t!("Şifre", "Password"),
@@ -1399,6 +1402,37 @@ async fn api_beyin_anahtar(State(d): State<Durum>) -> impl IntoResponse {
 async fn api_beyin_anahtar_yenile(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
     let a = d.beyin.anahtar_yenile().map_err(kotu)?;
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(serde_json::json!({ "anahtar": a }))))
+}
+
+async fn api_projeler(State(d): State<Durum>) -> Result<impl IntoResponse, Hata> {
+    let kok = d.beyin.secenek().kok;
+    let l = tokio::task::spawn_blocking(move || crate::projeler::tara(&kok)).await.map_err(ic)?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(l)))
+}
+
+#[derive(Deserialize)]
+struct ProjeNotSorgu {
+    #[serde(default)]
+    yol: String,
+    /// `[[Ad]]` bağlantısından gelen not adı (yol yerine).
+    #[serde(default)]
+    ad: String,
+}
+
+async fn api_projeler_not(State(d): State<Durum>, Query(q): Query<ProjeNotSorgu>) -> Result<impl IntoResponse, Hata> {
+    let kok = d.beyin.secenek().kok;
+    let (yol, metin) = tokio::task::spawn_blocking(move || {
+        let yol = if q.yol.trim().is_empty() {
+            crate::projeler::ada_gore_bul(&kok, &q.ad).ok_or_else(|| t!("Not bulunamadı.", "Note not found.").to_string())?
+        } else {
+            q.yol
+        };
+        crate::projeler::not_oku(&kok, &yol).map(|m| (yol, m))
+    })
+    .await
+    .map_err(ic)?
+    .map_err(kotu)?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(serde_json::json!({ "yol": yol, "metin": metin }))))
 }
 
 const JMUXER: &str = include_str!("jmuxer.min.js");

@@ -55,7 +55,9 @@
   @media (max-width: 860px) {
     nav { position:fixed; bottom:0; left:0; right:0; top:auto; width:auto; height:auto; flex-direction:row; padding:6px 6px calc(6px + env(safe-area-inset-bottom));
       background:color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter:blur(14px); border-top:1px solid var(--cizgi); z-index:5; gap:2px; }
-    nav button { flex-direction:column; gap:3px; padding:7px 2px; font-size:11px; text-align:center; justify-content:center; }
+    nav { overflow-x:auto; scrollbar-width:none; }
+    nav::-webkit-scrollbar { display:none; }
+    nav button { flex-direction:column; gap:3px; padding:7px 2px; font-size:11px; text-align:center; justify-content:center; flex:1 0 58px; width:auto; }
     nav button.secili { box-shadow:none; background:color-mix(in srgb, var(--vurgu) 14%, transparent); }
     nav .rozet-say { position:absolute; margin:0; transform:translate(14px,-6px); }
     nav button { position:relative; }
@@ -180,6 +182,34 @@
   details.katla[open] > summary { margin-bottom:12px; }
   #grupSec { border:1px solid var(--cizgi); border-radius:var(--r); background:var(--kart); color:var(--yazi); padding:16px; width:min(420px, calc(100vw - 32px)); box-shadow:var(--golge); }
   #grupSec::backdrop { background:rgba(0,0,0,.45); }
+  /* Projeler */
+  .pj-ust { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .pj-ust .ara-kutu { max-width:none; flex:1 1 220px; }
+  .pj-filtre { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .pj-filtre button { border-radius:999px; padding:6px 13px; font-size:13.5px; }
+  .pj-filtre button.secili { background:var(--vurgu); color:#06130d; border-color:transparent; font-weight:650; }
+  .pj-filtre button small { opacity:.75; margin-left:4px; }
+  .pj-izgara { display:grid; gap:12px; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); }
+  .pj-kart { background:var(--kart); border:1px solid var(--cizgi); border-radius:var(--r); padding:14px; display:flex; flex-direction:column; gap:7px; box-shadow:var(--golge); }
+  .pj-bas { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+  .pj-ad { font-weight:700; font-size:16px; word-break:break-word; }
+  .pj-rozet { font-size:12px; padding:2px 9px; border-radius:999px; white-space:nowrap; background:var(--kart2); color:var(--soluk); border:1px solid var(--cizgi); }
+  .pj-rozet.yayinda { color:var(--vurgu); background:color-mix(in srgb, var(--vurgu) 14%, transparent); border-color:transparent; }
+  .pj-rozet.suruyor { color:var(--uyari); background:color-mix(in srgb, var(--uyari) 14%, transparent); border-color:transparent; }
+  .pj-rozet.deneme { color:var(--vurgu2); background:color-mix(in srgb, var(--vurgu2) 14%, transparent); border-color:transparent; }
+  .pj-alt { font-size:13px; color:var(--soluk); }
+  .pj-ozet { font-size:14px; }
+  .pj-sirada { font-size:13px; color:var(--uyari); }
+  .pj-dugmeler { display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; padding-top:4px; }
+  .pj-dugmeler a, .pj-dugmeler button { font-size:13px; padding:6px 10px; }
+  #pjNot { border:1px solid var(--cizgi); border-radius:var(--r); background:var(--kart); color:var(--yazi); padding:0; width:min(760px, calc(100vw - 20px)); max-height:calc(100vh - 40px); box-shadow:var(--golge); }
+  #pjNot::backdrop { background:rgba(0,0,0,.5); }
+  #pjNot .ust { display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid var(--cizgi); position:sticky; top:0; background:var(--kart); }
+  #pjNot .ust b { flex:1; min-width:0; word-break:break-word; }
+  #pjNotMetin { padding:12px 16px 18px; white-space:pre-wrap; word-break:break-word; font-size:14.5px; line-height:1.55; }
+  #pjNotMetin h3 { margin:12px 0 4px; font-size:16.5px; } #pjNotMetin h4 { margin:10px 0 2px; font-size:15px; }
+  #pjNotMetin code { background:var(--kart2); border-radius:6px; padding:1px 5px; font-size:13px; }
+  #pjNotMetin a { color:var(--vurgu2); }
   #grupSec .grup-dugme { display:flex; width:100%; justify-content:flex-start; margin:0 0 8px; }
   .is { display:flex; gap:12px; padding:12px 4px; border-bottom:1px solid var(--cizgi); align-items:flex-start; }
   .is:last-child { border-bottom:0; }
@@ -243,6 +273,7 @@
   <symbol id="i-altyazi" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="15" x2="10" y2="15"/><line x1="12" y1="15" x2="18" y2="15"/><line x1="6" y1="11" x2="14" y2="11"/></symbol>
   <symbol id="i-gonder" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
   <symbol id="i-beyin" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+  <symbol id="i-proje" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
   <symbol id="i-geri" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
 </svg>
 
@@ -260,6 +291,7 @@
 <div class="duzen">
 <nav>
   <button data-sekme="durum" class="secili"><svg class="ik"><use href="#i-ev"/></svg><span>Durum</span></button>
+  <button data-sekme="projeler"><svg class="ik"><use href="#i-proje"/></svg><span>Projeler</span></button>
   <button data-sekme="dosyalar"><svg class="ik"><use href="#i-klasor"/></svg><span>Dosyalar</span></button>
   <button data-sekme="indir"><svg class="ik"><use href="#i-indir"/></svg><span>İndir</span><span class="rozet-say gizli" id="indSay">0</span></button>
   <button data-sekme="telegram"><svg class="ik"><use href="#i-gonder"/></svg><span>Telegram</span><span class="rozet-say gizli" id="tgSay">0</span></button>
@@ -617,6 +649,17 @@
   </section>
 
   <!-- BEYİN -->
+  <section id="projeler" class="gizli">
+    <h1>Projeler<small>Beyin kasasındaki proje kartları. Kartı Obsidian'da değiştirince burası da değişir.</small></h1>
+    <div class="pj-ust">
+      <input class="ara-kutu" id="pjAra" type="search" placeholder="Proje ara…" autocomplete="off">
+      <button id="pjYenile" class="simge" title="Yenile"><svg class="ik"><use href="#i-yenile"/></svg></button>
+    </div>
+    <div class="pj-filtre" id="pjFiltre"></div>
+    <div class="pj-izgara" id="pjListe"></div>
+    <div class="bos gizli" id="pjBos"></div>
+  </section>
+
   <section id="beyin" class="gizli">
     <h1>Beyin<small>Bilgisayardaki not kasasının telefondaki kopyası. Bilgisayar kapalıyken de claude.ai buradan okur ve yazar.</small></h1>
     <div class="izgara-2">
@@ -730,6 +773,7 @@
   <p class="etiket" id="oynaticiNot" style="margin-top:8px"></p>
 </div>
 <dialog id="grupSec"><h3 style="margin:0 0 6px">Telegram'a gönder</h3><p class="etiket" id="grupSecDosya" style="margin:0 0 12px; word-break:break-all"></p><div id="grupSecListe"></div><div class="araclar" style="justify-content:flex-end"><button id="grupSecKapat">Vazgeç</button></div></dialog>
+<dialog id="pjNot"><div class="ust"><button id="pjNotGeri" class="simge gizli" title="Geri"><svg class="ik"><use href="#i-geri"/></svg></button><b id="pjNotBaslik"></b><button id="pjNotKapat" class="simge" title="Kapat"><svg class="ik"><use href="#i-x"/></svg></button></div><div id="pjNotMetin"></div></dialog>
 <div id="birak">Bırak, yükleyeyim</div>
 <div id="mesaj"></div>
 
@@ -750,6 +794,12 @@ const EN_METIN = {
 "İndir": "Download",
 "Köprü": "Bridge",
 "Beyin": "Brain",
+"Projeler": "Projects",
+"Beyin kasasındaki proje kartları. Kartı Obsidian'da değiştirince burası da değişir.": "Project cards from the Brain vault. Change a card in Obsidian and this page changes too.",
+"Proje ara…": "Search projects…",
+"Yenile": "Refresh",
+"Geri": "Back",
+"Kapat": "Close",
 "Telefon": "Phone",
 "Günlük": "Log",
 "Rapor": "Report",
@@ -976,7 +1026,7 @@ function sekmeAc(ad) {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('secili', x.dataset.sekme === ad));
   document.querySelectorAll('main > section').forEach(s => s.classList.toggle('gizli', s.id !== ad));
   if (sekme === 'telefon' && ad !== 'telefon' && typeof ekranDurdur === 'function' && ekranAbort) ekranDurdur();
-  sekme = ad; try { sessionStorage.setItem('sekme', ad); } catch (e) {}
+  sekme = ad; try { sessionStorage.setItem('sekme', ad); history.replaceState(null, '', '#' + ad); } catch (e) {}
   window.scrollTo(0, 0); yukle();
 }
 
@@ -1976,11 +2026,109 @@ $('#byAnahtarYenile').onclick = async () => {
   try { kopyala((await (await postJson('/api/beyin/anahtar')).json()).anahtar); mesaj(L('Yeni anahtar kopyalandı', 'New key copied')); } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
 };
 
+// ---------- Projeler ----------
+let pj = null, pjFiltre = 'tumu', pjGecmis = [];
+try { pjFiltre = localStorage.getItem('pjFiltre') || 'tumu'; } catch (e) {}
+const katla = s => String(s || '').replace(/[İIı]/g, 'i').toLocaleLowerCase('tr').normalize('NFD').replace(/\u0307/g, '');
+const PJ_FILTRE = [
+  ['tumu', L('Tümü', 'All'), () => true],
+  ['android', 'Android', p => katla(p.platform).includes('android')],
+  ['windows', 'Windows', p => katla(p.platform).includes('windows')],
+  ['video', 'Video', p => katla(p.platform).includes('video')],
+  ['rehber', L('Rehber ve Web', 'Guides and web'), p => /rehber|web/.test(katla(p.platform))],
+  ['yarim', L('Yarım kalan', 'Unfinished'), p => katla(p.durum) !== katla('yayında')],
+];
+function pjDurum(d) {
+  const k = katla(d);
+  if (k === katla('yayında')) return ['yayinda', L('Yayında', 'Released')];
+  if (k === katla('sürüyor')) return ['suruyor', L('Sürüyor', 'In progress')];
+  if (k === 'deneme') return ['deneme', L('Deneme', 'Testing')];
+  if (k === 'beklemede') return ['', L('Beklemede', 'On hold')];
+  return ['', d || '-'];
+}
+async function projeYukle() {
+  pj = await (await api('/api/projeler')).json();
+  projeCiz();
+}
+function projeCiz() {
+  if (!pj) return;
+  const q = katla($('#pjAra').value.trim());
+  const ara = p => !q || katla([p.ad, p.ozet, p.platform, p.sirada, p.durum].join(' ')).includes(q);
+  $('#pjFiltre').innerHTML = PJ_FILTRE.map(([k, ad, f]) => `<button data-pj-filtre="${k}" class="${k === pjFiltre ? 'secili' : ''}">${kacis(ad)}<small>${pj.projeler.filter(p => f(p) && ara(p)).length}</small></button>`).join('');
+  const f = (PJ_FILTRE.find(x => x[0] === pjFiltre) || PJ_FILTRE[0])[2];
+  const liste = pj.projeler.filter(p => f(p) && ara(p));
+  $('#pjListe').innerHTML = liste.map((p, i) => {
+    const [sinif, durum] = pjDurum(p.durum);
+    const alt = [p.platform, p.surum].filter(Boolean).map(kacis).join(' · ');
+    return `<div class="pj-kart">
+      <div class="pj-bas"><span class="pj-ad">${kacis(p.ad)}</span><span class="pj-rozet ${sinif}">${kacis(durum)}</span></div>
+      ${alt ? `<div class="pj-alt">${alt}</div>` : ''}
+      ${p.ozet ? `<div class="pj-ozet">${kacis(p.ozet)}</div>` : ''}
+      ${p.sirada ? `<div class="pj-sirada">${L('Sırada: ', 'Next: ')}${kacis(p.sirada)}</div>` : ''}
+      <div class="pj-dugmeler">
+        ${p.indir ? `<a class="dugme birincil" href="${kacis(p.indir)}" target="_blank" rel="noopener">${ik('indir')}${L('İndir', 'Download')}</a>` : p.github ? `<a class="dugme" href="${kacis(p.github)}" target="_blank" rel="noopener">${ik('link')}GitHub</a>` : ''}
+        <button data-pj-not="${kacis(p.yol)}" data-pj-detay="${kacis(p.not_yol || '')}" data-pj-baslik="${kacis(p.ad)}">${ik('dosya')}${L('Not', 'Note')}</button>
+        ${pj.rehber_yol ? `<button data-pj-not="${kacis(pj.rehber_yol)}" data-pj-ek="${kacis(p.yol)}" data-pj-baslik="${kacis(L('Devret: ', 'Hand over: ') + p.ad)}">${ik('gonder')}${L('Devret', 'Hand over')}</button>` : ''}
+      </div></div>`;
+  }).join('');
+  const bos = $('#pjBos');
+  if (!pj.kasa_var) { bos.innerHTML = ik('beyin') + L('Beyin kasası bulunamadı. Beyin sekmesinden kasa klasörünü ayarla.', 'The Brain vault was not found. Set the vault folder in the Brain tab.'); }
+  else if (!pj.projeler.length) { bos.innerHTML = ik('proje') + L('Kasada proje kartı yok. Kart, ön bilgisinde "tur: proje-karti" olan nottur.', 'No project cards in the vault. A card is a note with "tur: proje-karti" in its properties.'); }
+  else if (!liste.length) { bos.innerHTML = ik('proje') + L('Bu aramayla eşleşen proje yok.', 'No project matches this search.'); }
+  bos.classList.toggle('gizli', liste.length > 0 && pj.kasa_var);
+}
+// Basit Markdown: başlık, kalın, kod, bağlantı, [[not]] bağlantısı. Önce her şey kaçırılır.
+function mdCiz(m) {
+  let h = kacis(m);
+  h = h.replace(/^(#{1,2}) (.+)$/gm, '<h3>$2</h3>').replace(/^#{3,6} (.+)$/gm, '<h4>$1</h4>');
+  h = h.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  h = h.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+  h = h.replace(/!?\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|([^\]\n]+))?\]\]/g, (t, ad, gor) => `<a href="#" data-pj-ad="${ad.trim()}">${gor || ad}</a>`);
+  h = h.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  h = h.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  return h.replace(/<\/h([34])>\n/g, '</h$1>');
+}
+async function pjNotAc(sorgu, baslik, geriye) {
+  try {
+    const n = await (await api('/api/projeler/not?' + sorgu)).json();
+    if (geriye && $('#pjNot').open) pjGecmis.push([$('#pjNotBaslik').textContent, $('#pjNotMetin').innerHTML]);
+    else pjGecmis = [];
+    $('#pjNotBaslik').textContent = baslik || n.yol.split('/').pop().replace(/\.md$/, '');
+    $('#pjNotMetin').innerHTML = mdCiz(n.metin);
+    $('#pjNotGeri').classList.toggle('gizli', !pjGecmis.length);
+    if (!$('#pjNot').open) $('#pjNot').showModal();
+    $('#pjNot').scrollTop = 0;
+  } catch (h) { mesaj(L('Hata: ', 'Error: ') + h.message); }
+}
+$('#pjAra').addEventListener('input', projeCiz);
+$('#pjYenile').onclick = () => projeYukle().then(() => mesaj(L('Yenilendi', 'Refreshed'))).catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
+$('#pjFiltre').addEventListener('click', e => {
+  const b = e.target.closest('[data-pj-filtre]'); if (!b) return;
+  pjFiltre = b.dataset.pjFiltre; try { localStorage.setItem('pjFiltre', pjFiltre); } catch (x) {}
+  projeCiz();
+});
+$('#pjListe').addEventListener('click', e => {
+  const b = e.target.closest('[data-pj-not]'); if (!b) return;
+  pjNotAc('yol=' + encodeURIComponent(b.dataset.pjNot), b.dataset.pjBaslik, false).then(() => {
+    if (b.dataset.pjDetay) $('#pjNotMetin').insertAdjacentHTML('afterbegin', `<p style="margin:0 0 10px"><a href="#" data-pj-yol="${kacis(b.dataset.pjDetay)}">${ik('dosya', 'width:15px;height:15px;vertical-align:-2px')} ${kacis(L('Ayrıntılı proje notunu aç', 'Open the detailed project note'))}</a></p>`);
+    if (b.dataset.pjEk) $('#pjNotMetin').insertAdjacentHTML('afterbegin', `<p class="etiket" style="margin:0 0 10px">${kacis(L('Bu projenin kartı: ', 'This project\'s card: '))}<code>${kacis(b.dataset.pjEk)}</code></p>`);
+  });
+});
+$('#pjNotMetin').addEventListener('click', e => {
+  const a = e.target.closest('[data-pj-ad], [data-pj-yol]'); if (!a) return;
+  e.preventDefault();
+  pjNotAc(a.dataset.pjYol ? 'yol=' + encodeURIComponent(a.dataset.pjYol) : 'ad=' + encodeURIComponent(a.dataset.pjAd), '', true);
+});
+$('#pjNotGeri').onclick = () => { const g = pjGecmis.pop(); if (!g) return; $('#pjNotBaslik').textContent = g[0]; $('#pjNotMetin').innerHTML = g[1]; $('#pjNotGeri').classList.toggle('gizli', !pjGecmis.length); };
+$('#pjNotKapat').onclick = () => $('#pjNot').close();
+$('#pjNot').addEventListener('click', e => { if (e.target === $('#pjNot')) $('#pjNot').close(); });
+
 function yukle() {
-  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); bulutYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, kopru: kopruYukle, beyin: beyinYukle, gunluk: gunlukYukle, telefon: telefonYukle, rapor: raporYukle }[sekme];
+  const f = { durum: durumYukle, dosyalar: async () => { if (!tg) await telegramYukle().catch(() => {}); bulutYukle().catch(() => {}); return dosyaYukle(); }, indir: indirYukle, telegram: telegramYukle, kopru: kopruYukle, beyin: beyinYukle, projeler: projeYukle, gunluk: gunlukYukle, telefon: telefonYukle, rapor: raporYukle }[sekme];
   f().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message));
 }
 let ilkSekme = 'durum'; try { ilkSekme = sessionStorage.getItem('sekme') || 'durum'; } catch (e) {}
+{ const h = location.hash.slice(1); if (h && document.querySelector('nav button[data-sekme="' + CSS.escape(h) + '"]')) ilkSekme = h; }
 if (ilkSekme !== 'durum' && document.getElementById(ilkSekme)) sekmeAc(ilkSekme);
 else { durumYukle().catch(h => mesaj(L('Hata: ', 'Error: ') + h.message)); }
 if (sekme !== 'durum') durumYukle().catch(() => {});

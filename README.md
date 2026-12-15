@@ -27,6 +27,7 @@ Built and used daily on a Redmi Note 10 Pro (`sweet`) with a dead display. It sh
 - **Telegram download bot:** add the bot to a group and post a link; the phone downloads it and the bot uploads the file to the group. Instagram, TikTok, X, Facebook and YouTube Shorts links download instantly (photos and albums via gallery-dl), IDM stream links work too; files over 2 GB are split. Send files from the PC or the phone to the group from the panel
 - **Google Photos bridge:** photos/videos from your PC and other phones arrive via Syncthing, Google Photos backs them up from this phone, and uploaded files are removed after a delay. Per-file history in the panel, Telegram alerts, and a free-space guard so large archives never fill the phone
 - **Notes vault (MCP):** an Obsidian vault synced with Syncthing, served by an MCP server over Tailscale Funnel so an AI assistant can search and edit notes even when the PC is off
+- **Projects tab:** shows the project cards in the vault (notes with `tur: proje-karti` in their properties) as searchable, filterable cards: status, version, next step, Download button, the card and project note. Works in any browser on phone or PC; open it directly at `…/#projeler`.
 - **Update from the panel:** new versions are announced in the panel; **Update** downloads, verifies and installs them via Magisk — no PC needed
 - **Wireless ADB:** port 5555 opens on every boot (`adb connect PHONE_IP:5555`)
 

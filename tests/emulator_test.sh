@@ -181,6 +181,10 @@ fi
 echo "-- Beyin (MCP sunucusu)"
 adb shell "mkdir -p /data/local/tmp/beyin-test/Notlar && echo 'Istanbul notu: kirmizi elma' > /data/local/tmp/beyin-test/Notlar/deneme.md"
 curl $A -X POST -H 'Content-Type: application/json' -d '{"aktif":true,"funnel":false,"kok":"/data/local/tmp/beyin-test"}' http://127.0.0.1:18080/api/beyin | grep -q '"tamam":true' && echo "  GEÇTİ: Beyin açıldı" || { echo "KALDI: /api/beyin ayar"; exit 1; }
+adb shell "mkdir -p /data/local/tmp/beyin-test/P && printf '%s\\n' '---' 'tur: proje-karti' 'ad: Emulator Proje' 'durum: yayında' '---' '# Kart govdesi' > /data/local/tmp/beyin-test/P/Emu-Kart.md"
+PJ="$(curl $A http://127.0.0.1:18080/api/projeler)"
+grep -q '"ad":"Emulator Proje"' <<< "$PJ" && echo "  GEÇTİ: Projeler kasadaki kartı listeledi" || { echo "KALDI: /api/projeler: $PJ"; exit 1; }
+curl $A "http://127.0.0.1:18080/api/projeler/not?yol=P/Emu-Kart.md" | grep -q 'Kart govdesi' && echo "  GEÇTİ: Projeler kart notunu açtı" || { echo "KALDI: /api/projeler/not"; exit 1; }
 BK="$(curl $A http://127.0.0.1:18080/api/beyin/anahtar | sed -n 's/.*"anahtar":"\([^"]*\)".*/\1/p')"
 [ "${#BK}" -ge 40 ] && echo "  GEÇTİ: erişim anahtarı üretildi (${#BK} karakter)" || { echo "KALDI: anahtar"; exit 1; }
 adb forward tcp:18093 tcp:8090

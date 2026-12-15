@@ -20,6 +20,7 @@ mod kopru;
 mod mesaj;
 mod beyin;
 mod kasa;
+mod projeler;
 mod pil;
 mod rss;
 mod tailscale;

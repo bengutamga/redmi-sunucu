@@ -1,3 +1,12 @@
+## v0.9.20 — Projects tab / Projeler sekmesi
+
+- **Projects tab:** the panel shows the project cards from the Brain vault (notes with `tur: proje-karti` in their properties) as cards: status badge, platform, version, what it does, next step. A search box and filter buttons (All, Android, Windows, Video, Guides and web, Unfinished); the chosen filter is remembered. **Download** opens the release page, **Note** opens the card (and from there the detailed project note, `[[links]]` are clickable), **Hand over** opens the "Claude'suz rehber" note. Read only; hidden folders (`.obsidian`, `.cop` …) are skipped and nothing outside the vault can be opened.
+- Every tab now has its own address (`…/#projeler`, `…/#beyin` …), so a tab can be bookmarked or added to the home screen; the login page keeps that address.
+- On narrow screens the bottom tab bar scrolls sideways instead of squeezing the buttons.
+- **Türkçe:** Panelde yeni **Projeler** sekmesi: Beyin kasasındaki proje kartları arama kutusu ve filtre düğmeleriyle (Tümü, Android, Windows, Video, Rehber ve Web, Yarım kalan) kart olarak görünür. İndir, Not (kart ve ayrıntılı proje notu) ve Devret (Claude'suz rehber) düğmeleri var. Her sekmenin kendi adresi oldu (`…/#projeler`); yer imine ya da ana ekrana eklenebilir, giriş sayfası bu adresi korur. Dar ekranda alttaki sekme çubuğu yana kayar.
+- Denendi: PC birim testleri (ön bilgi okuma, gizli klasör, kasa dışına çıkış, sembolik bağ), PC uçtan uca API testi, tarayıcıda (Chromium, masaüstü ve 390 px telefon boyu) giriş → `#projeler`, arama, filtre, Not, ayrıntılı not, Devret; konsol hatası yok. CI emülatör testine Projeler denetimi eklendi.
+- Denenmedi: gerçek telefonda gerçek kasayla.
+
 ## v0.9.19 — Watchdog, idle charging, update rollback / Bekçi, pil boşta kipi, güncellemeyi geri alma
 
 - **Battery idle mode:** at the upper limit the charger now powers the phone and the battery is held at its current voltage (battery `voltage_max` is lowered to it), instead of cutting the charger and letting the battery drain 80→40→80. Heat still cuts the charger. If the battery keeps charging in idle mode, the old method comes back by itself. `bosta_kipi = false` under `[pil]` turns it off.
