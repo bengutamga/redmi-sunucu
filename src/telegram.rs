@@ -46,6 +46,26 @@ pub fn parca_plani(boyut: u64, parca: u64) -> Vec<(u64, u64)> {
     (0..boyut.div_ceil(parca.max(1))).map(|i| (i * parca, parca.min(boyut - i * parca))).collect()
 }
 
+/// Büyük olduğunda oynatılabilir bölümlere ayrılabilen video uzantıları.
+pub fn bolunebilir_video(dosya: &Path) -> bool {
+    let uzanti = dosya.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    matches!(uzanti.as_str(), "mp4" | "m4v" | "mov" | "mkv" | "webm" | "ts" | "avi" | "flv")
+}
+
+/// Bölüm süresi (saniye): her bölüm sınırın yaklaşık `oran`ı kadar olsun.
+pub fn bolum_suresi(sure: u64, boyut: u64, sinir: u64, oran: f64) -> f64 {
+    let adet = (boyut as f64 / (sinir as f64 * oran)).ceil().max(2.0);
+    (sure.max(1) as f64 / adet).max(1.0)
+}
+
+/// `ffmpeg -i` çıktısındaki seslerin hepsi Telegram'ın oynattığı türlerden mi (AAC, MP3)?
+pub fn ses_uyumlu(ffmpeg_cikti: &str) -> bool {
+    ffmpeg_cikti
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("Stream #").and_then(|s| s.split_once("Audio: ")))
+        .all(|(_, tur)| tur.starts_with("aac") || tur.starts_with("mp3"))
+}
+
 /// "film.mkv" → "film.mkv.001" (1000'den çok parçada hane sayısı artar).
 pub fn parca_adi(ad: &str, sira: usize, adet: usize) -> String {
     let hane = adet.to_string().len().max(3);
@@ -369,8 +389,9 @@ fn yardim_metni(grup_mesajlari: Option<bool>) -> String {
          • YouTube, ok.ru gibi uzun videolarda kalite seçtiririm.\n\
          • Doğrudan dosya ve IDM'den kopyalanan akış linki, torrent ve magnet de olur.\n\
          • Instagram fotoğrafları giriş ister: tarayıcından aldığın cookies.txt dosyasını bana özelden gönder.\n\
-         • 2 GB'tan büyük dosyalar parça parça (.001, .002…) gelir; hepsini indirip 7-Zip ile .001'i açınca birleşir.\n\n\
-         /durum – telefonun durumu\n/isler – süren işler\n/cerezsil – kayıtlı çerezleri sil\n/yardim – bu mesaj", "<b>Redmi Sunucu bot</b>\nAdd me to a group and post a link there: the phone downloads it, I upload the file to that group, and the copy on the phone is deleted.\n\n• Instagram, TikTok, X, Facebook, YouTube Shorts: I download and upload without asking (photos and albums too).\n• For long videos (YouTube, ok.ru…) I let you pick the quality.\n• Direct file links, stream links copied from IDM, torrents and magnets also work.\n• Instagram photos need a login: send me the cookies.txt file from your browser in a private chat.\n• Files over 2 GB arrive in parts (.001, .002…); download them all and open .001 with 7-Zip to join them.\n\n/status – phone status\n/jobs – running jobs\n/clearcookies – delete saved cookies\n/help – this message"),
+         • 2 GB'tan büyük videolar, her biri Telegram'da oynayan bölümler halinde gelir.\n\
+         • 2 GB'tan büyük diğer dosyalar parça parça (.001, .002…) gelir; hepsini indirip 7-Zip ile .001'i açınca birleşir.\n\n\
+         /durum – telefonun durumu\n/isler – süren işler\n/cerezsil – kayıtlı çerezleri sil\n/yardim – bu mesaj", "<b>Redmi Sunucu bot</b>\nAdd me to a group and post a link there: the phone downloads it, I upload the file to that group, and the copy on the phone is deleted.\n\n• Instagram, TikTok, X, Facebook, YouTube Shorts: I download and upload without asking (photos and albums too).\n• For long videos (YouTube, ok.ru…) I let you pick the quality.\n• Direct file links, stream links copied from IDM, torrents and magnets also work.\n• Instagram photos need a login: send me the cookies.txt file from your browser in a private chat.\n• Videos over 2 GB arrive as several videos that each play in Telegram.\n• Other files over 2 GB arrive in parts (.001, .002…); download them all and open .001 with 7-Zip to join them.\n\n/status – phone status\n/jobs – running jobs\n/clearcookies – delete saved cookies\n/help – this message"),
     );
     if grup_mesajlari == Some(false) {
         s.push_str(
@@ -1767,12 +1788,7 @@ impl Telegram {
     }
 
     async fn ffmpeg_bilgi(&self, dosya: &Path) -> (Option<u64>, Option<u32>, Option<u32>) {
-        let mut k = Command::new(self.video.ffmpeg());
-        k.arg("-hide_banner").arg("-i").arg(dosya).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true);
-        match tokio::time::timeout(Duration::from_secs(30), k.output()).await {
-            Ok(Ok(c)) => medya_bilgisi(&String::from_utf8_lossy(&c.stderr)),
-            _ => (None, None, None),
-        }
+        medya_bilgisi(&self.ffmpeg_metni(dosya).await)
     }
 
     /// Videodan küçük resim (320 px, JPEG).
@@ -1802,7 +1818,140 @@ impl Telegram {
         if boyut > BOLME_SINIRI {
             return Err(tf!("{}; en çok {} gönderilebilir", "{}; at most {} can be sent", boyut_yaz(boyut), boyut_yaz(BOLME_SINIRI)));
         }
+        if bolunebilir_video(dosya) {
+            let klasor = self.klasor.join("parca").join(is_id);
+            let bolumler = self.videoyu_bol(is_id, sohbet, dm, dosya, boyut, &klasor).await;
+            let sonuc = match bolumler {
+                Ok(b) => Some(self.bolumleri_yukle(is_id, sohbet, dm, yanit, dosya, aciklama, b).await),
+                Err(e) => {
+                    uyari!("Video bölümlere ayrılamadı, parça parça gönderilecek: {e}");
+                    None
+                }
+            };
+            let _ = tokio::fs::remove_dir_all(&klasor).await;
+            if self.iptal_mi(is_id) {
+                return Err(t!("iptal edildi", "cancelled").into());
+            }
+            if let Some(s) = sonuc {
+                return s;
+            }
+        }
         self.parcali_yukle(is_id, sohbet, dm, yanit, dosya, aciklama, boyut).await
+    }
+
+    /// Videoyu yeniden sıkıştırmadan, her biri tek başına oynayan MP4 bölümlerine ayırır.
+    /// Kesimler anahtar karelerden yapıldığı için bölüm boyu biraz oynayabilir; sınırı aşan
+    /// olursa daha kısa bölümlerle yeniden denenir. Asıl dosyaya dokunmaz.
+    async fn videoyu_bol(&self, is_id: &str, sohbet: i64, dm: Option<i64>, dosya: &Path, boyut: u64, klasor: &Path) -> Result<Vec<PathBuf>, String> {
+        let bilgi_ciktisi = self.ffmpeg_metni(dosya).await;
+        let sure = medya_bilgisi(&bilgi_ciktisi).0.ok_or_else(|| t!("video süresi okunamadı", "could not read the video length").to_string())?;
+        let ses: &[&str] = if ses_uyumlu(&bilgi_ciktisi) { &["-c:a", "copy"] } else { &["-c:a", "aac", "-b:a", "192k"] };
+        let sinir = tek_parca_siniri();
+        self.is_guncelle(is_id, |x| {
+            x.durum = "yukleniyor".into();
+            x.asama = t!("Video bölümlere ayrılıyor", "Splitting the video").into();
+            x.inen = 0;
+            x.toplam = boyut;
+        });
+        if let Some(m) = dm {
+            let ad = dosya.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+            self.duzenle(sohbet, m, &tf!("✂️ <b>{}</b>\nVideo bölümlere ayrılıyor · {}", "✂️ <b>{}</b>\nSplitting the video · {}", kacis(&kisalt(&ad, 200)), boyut_yaz(boyut)), None).await;
+        }
+        for oran in [0.9, 0.7, 0.5] {
+            let _ = tokio::fs::remove_dir_all(klasor).await;
+            tokio::fs::create_dir_all(klasor).await.map_err(|e| tf!("parça klasörü açılamadı: {e}", "could not open the parts folder: {e}"))?;
+            // Bölümler aynı anda diskte durur: videonun kendisi kadar (artı pay) boş yer gerekir.
+            if let Some(d) = crate::web::disk_bilgisi(klasor) {
+                if d.bos < boyut + boyut / 20 + 64 * 1024 * 1024 {
+                    return Err(t!("bölümler için telefonda yer yok", "not enough space on the phone for the video parts").into());
+                }
+            }
+            let mut k = Command::new(self.video.ffmpeg());
+            k.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i"])
+                .arg(dosya)
+                .args(["-map", "0:V:0", "-map", "0:a?", "-c:v", "copy"])
+                .args(ses)
+                .args(["-f", "segment", "-segment_time"])
+                .arg(format!("{:.3}", bolum_suresi(sure, boyut, sinir, oran)))
+                .args(["-segment_format", "mp4", "-segment_format_options", "movflags=+faststart", "-reset_timestamps", "1"])
+                .arg(klasor.join("b%04d.mp4"))
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped())
+                .kill_on_drop(true);
+            let calisan = tokio::time::timeout(Duration::from_secs(2 * 3600), k.output());
+            tokio::pin!(calisan);
+            let cikti = loop {
+                tokio::select! {
+                    c = &mut calisan => break c,
+                    // İptalde döngüden çıkmak ffmpeg sürecini de durdurur (kill_on_drop).
+                    _ = tokio::time::sleep(Duration::from_millis(500)) => {
+                        if self.iptal_mi(is_id) {
+                            return Err(t!("iptal edildi", "cancelled").into());
+                        }
+                    }
+                }
+            };
+            let cikti = cikti.map_err(|_| t!("bölme çok uzun sürdü", "splitting took too long").to_string())?.map_err(|e| e.to_string())?;
+            if !cikti.status.success() {
+                return Err(kisalt(String::from_utf8_lossy(&cikti.stderr).trim(), 300));
+            }
+            let mut bolumler: Vec<PathBuf> = std::fs::read_dir(klasor).map_err(|e| e.to_string())?.filter_map(|g| g.ok().map(|g| g.path())).collect();
+            bolumler.sort();
+            let sigdi = bolumler.iter().all(|b| std::fs::metadata(b).map(|m| m.len() > 0 && m.len() <= sinir).unwrap_or(false));
+            if !bolumler.is_empty() && sigdi {
+                return Ok(bolumler);
+            }
+        }
+        Err(t!("bölümler sınıra sığdırılamadı", "could not fit the parts under the limit").into())
+    }
+
+    /// Hazır video bölümlerini sırayla yükler; yüklenen bölüm hemen silinir.
+    #[allow(clippy::too_many_arguments)]
+    async fn bolumleri_yukle(&self, is_id: &str, sohbet: i64, dm: Option<i64>, yanit: Option<i64>, dosya: &Path, aciklama: &str, bolumler: Vec<PathBuf>) -> Result<(), String> {
+        let adet = bolumler.len();
+        // Dosya adı sınırı 255 bayt: bölüm numarasına yer kalsın.
+        let mut kok = dosya.file_stem().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| "video".into());
+        while kok.len() > 200 {
+            kok.pop();
+        }
+        let toplam: u64 = bolumler.iter().filter_map(|b| std::fs::metadata(b).ok()).map(|m| m.len()).sum();
+        let mut giden = 0;
+        bilgi!("Telegram: {kok} {adet} video bölümü olarak gönderiliyor.");
+        for (i, gecici) in bolumler.into_iter().enumerate() {
+            if self.iptal_mi(is_id) {
+                return Err(t!("iptal edildi", "cancelled").into());
+            }
+            let bolum = gecici.with_file_name(format!("{kok} ({}-{adet}).mp4", i + 1));
+            tokio::fs::rename(&gecici, &bolum).await.map_err(|e| e.to_string())?;
+            let boyut = std::fs::metadata(&bolum).map(|m| m.len()).unwrap_or(0);
+            let asama = tf!("Telegram'a yükleniyor · bölüm {}/{adet}", "Uploading to Telegram · video {}/{adet}", i + 1);
+            self.is_guncelle(is_id, |x| {
+                x.durum = "yukleniyor".into();
+                x.asama = asama.clone();
+                x.inen = giden;
+                x.toplam = toplam;
+            });
+            if let Some(m) = dm {
+                self.duzenle(sohbet, m, &format!("⬆️ <b>{}</b>\n{asama} · {}", kacis(&kisalt(&kok, 200)), boyut_yaz(toplam)), None).await;
+            }
+            let acik = tf!("{}\n🎬 Bölüm {}/{adet}", "{}\n🎬 Part {}/{adet}", kisalt(aciklama, 800), i + 1);
+            let sonuc = self.yukle(sohbet, yanit, &bolum, &acik).await;
+            let _ = tokio::fs::remove_file(&bolum).await;
+            sonuc.map_err(|e| tf!("bölüm {}/{adet}: {e}", "video {}/{adet}: {e}", i + 1))?;
+            giden += boyut;
+        }
+        Ok(())
+    }
+
+    /// `ffmpeg -i` çıktısı (süre, boyut, ses türü buradan okunur).
+    async fn ffmpeg_metni(&self, dosya: &Path) -> String {
+        let mut k = Command::new(self.video.ffmpeg());
+        k.arg("-hide_banner").arg("-i").arg(dosya).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true);
+        match tokio::time::timeout(Duration::from_secs(30), k.output()).await {
+            Ok(Ok(c)) => String::from_utf8_lossy(&c.stderr).into_owned(),
+            _ => String::new(),
+        }
     }
 
     /// Büyük dosyayı parça parça yükler; diskte aynı anda yalnız bir parça bulunur. Asıl dosyaya dokunmaz.
@@ -1949,6 +2098,18 @@ mod testler {
         assert!(p.iter().all(|x| x.1 <= EN_BUYUK));
         assert_eq!(parca_adi("film.mkv", 0, 3), "film.mkv.001");
         assert_eq!(parca_adi("a", 1233, 1500), "a.1234");
+    }
+
+    #[test]
+    fn video_bolme_hesaplari() {
+        assert!(bolunebilir_video(Path::new("a/Film.MKV")));
+        assert!(!bolunebilir_video(Path::new("a/arsiv.zip")));
+        // 5 GB, 100 dk, 2000 MB sınır → 3 bölüm
+        let s = bolum_suresi(6000, 5 << 30, 2000 << 20, 0.9);
+        assert!((s - 2000.0).abs() < 0.001);
+        assert!(ses_uyumlu("  Stream #0:0: Video: h264\n  Stream #0:1(tur): Audio: aac (LC), 48000 Hz"));
+        assert!(!ses_uyumlu("  Stream #0:1: Audio: aac\n  Stream #0:2: Audio: ac3, 48000 Hz"));
+        assert!(ses_uyumlu("  Stream #0:0: Video: h264"));
     }
 
     #[test]

@@ -1,3 +1,9 @@
+## v0.9.20 — Large videos arrive as playable parts / Büyük videolar oynatılabilir bölümler halinde
+
+- Videos over 2 GB are split without re-encoding into MP4 videos that each play in Telegram ("Part 1/3"). Non-AAC/MP3 audio is converted to AAC. Embedded subtitles are not carried over. Other large files (and videos that cannot be split) still go as .001, .002 parts.
+- **Türkçe:** 2 GB'tan büyük videolar artık .001 parçaları yerine, her biri Telegram'da oynayan bölümler halinde gider. Görüntü yeniden sıkıştırılmaz. AAC/MP3 olmayan ses AAC'ye çevrilir. Video içine gömülü altyazı taşınmaz. Diğer büyük dosyalar ve bölünemeyen videolar eskisi gibi parça parça gider.
+- Denenmedi: gerçek telefonda ve gerçek Telegram'da.
+
 ## v0.9.19 — Watchdog, idle charging, update rollback / Bekçi, pil boşta kipi, güncellemeyi geri alma
 
 - **Battery idle mode:** at the upper limit the charger now powers the phone and the battery is held at its current voltage (battery `voltage_max` is lowered to it), instead of cutting the charger and letting the battery drain 80→40→80. Heat still cuts the charger. If the battery keeps charging in idle mode, the old method comes back by itself. `bosta_kipi = false` under `[pil]` turns it off.
