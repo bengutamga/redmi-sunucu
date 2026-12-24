@@ -109,26 +109,6 @@ sleep 2
 [ ! -e "$T/Sunucu/İndirilenler/buyuk.bin" ] && echo "  GEÇTİ: asıl dosya yüklendikten sonra silindi" || kaldi "büyük dosya kaldı"
 [ -z "$(find "$T/veri/telegram/parca" -type f 2>/dev/null)" ] && echo "  GEÇTİ: parça kalmadı" || kaldi "parça dosyası kaldı"
 
-echo "-- Büyük video → oynatılabilir bölümler (ses AC-3 → AAC)"
-mkdir -p "$T/Sunucu/Belgeler"
-"$EK/video/ffmpeg" -loglevel error -f lavfi -i testsrc2=duration=20:size=640x360:rate=25 -f lavfi -i sine=duration=20 -c:v libx264 -g 25 -b:v 4M -pix_fmt yuv420p -c:a ac3 -shortest "$T/Sunucu/Belgeler/uzun film.mkv"
-curl $A -X POST -H 'Content-Type: application/json' -d '{"yol":"Belgeler/uzun film.mkv","sohbet":-100}' $API/api/telegram/gonder | grep -q '"id"' || kaldi "video gönderme isteği"
-bekle 120 "any(c['yontem']=='sendVideo' and 'uzun%20film' in c['govde'].get('video','') and c['govde']['caption'].split()[-1].split('/')[0]==c['govde']['caption'].split()[-1].split('/')[1] for c in k)" && echo "  GEÇTİ: son bölüm gönderildi" || { kayit; kaldi "video bölümleri gönderilmedi"; }
-kayit | python3 -c "
-import json,sys
-v=[c for c in json.load(sys.stdin) if 'uzun%20film' in c['govde'].get('video','')]
-for c in v: print('  ', c['govde']['video'].rsplit('/',1)[1], c['video_boyut'], c['govde'].get('duration'), c['govde']['caption'].replace(chr(10),' | '))
-n=len(v)
-assert n>=3, 'bölüm sayısı az'
-assert all(c['yontem']=='sendVideo' and c['video_var'] and 0<c['video_boyut']<=3000000 for c in v), 'bölüm boyutu'
-assert [c['govde']['caption'].split()[-1] for c in v]==[f'{i}/{n}' for i in range(1,n+1)], 'sıra'
-assert abs(sum(c['govde']['duration'] for c in v)-20)<=n, 'toplam süre'
-" && echo "  GEÇTİ: bölümlerin boyutu, sırası ve toplam süresi doğru" || kaldi "bölümler hatalı"
-bekle 1 "not any(c['yontem']=='sendDocument' and 'uzun%20film' in c['govde'].get('document','') for c in k)" && echo "  GEÇTİ: .001 parçası gönderilmedi" || kaldi "belge gönderildi"
-sleep 2
-[ -z "$(find "$T/veri/telegram/parca" -mindepth 1 2>/dev/null)" ] && echo "  GEÇTİ: bölüm kalmadı" || kaldi "bölüm dosyası kaldı"
-[ -f "$T/Sunucu/Belgeler/uzun film.mkv" ] && echo "  GEÇTİ: panelden gönderilen asıl video yerinde" || kaldi "asıl video silindi"
-
 echo "-- Doğrudan resim linki → gruba fotoğraf"
 ekle '{"message":{"message_id":14,"from":{"id":111},"chat":{"id":-100,"type":"supergroup","title":"Deneme Grubu"},"text":"http://127.0.0.1:8765/resim.jpg"}}'
 bekle 60 "any(c['yontem']=='sendPhoto' and c['govde'].get('chat_id')==-100 and c.get('photo_var') for c in k)" && echo "  GEÇTİ: resim fotoğraf olarak yüklendi" || { kayit; kaldi "fotoğraf yüklenmedi"; }
@@ -203,6 +183,26 @@ ekle '{"message":{"message_id":21,"from":{"id":999},"chat":{"id":-100,"type":"su
 sleep 3
 SONRA="$(curl $A $API/api/telegram | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["isler"]))')"
 [ "$ONCE" = "$SONRA" ] && echo "  GEÇTİ: gruptaki başkasının linki işlenmedi" || kaldi "yabancı link işlendi"
+
+echo "-- Büyük video → oynatılabilir bölümler (ses AC-3 → AAC)"
+mkdir -p "$T/Sunucu/Belgeler"
+"$EK/video/ffmpeg" -loglevel error -f lavfi -i testsrc2=duration=20:size=640x360:rate=25 -f lavfi -i sine=duration=20 -c:v libx264 -g 25 -b:v 4M -pix_fmt yuv420p -c:a ac3 -shortest "$T/Sunucu/Belgeler/uzun film.mkv"
+curl $A -X POST -H 'Content-Type: application/json' -d '{"yol":"Belgeler/uzun film.mkv","sohbet":-100}' $API/api/telegram/gonder | grep -q '"id"' || kaldi "video gönderme isteği"
+bekle 120 "any(c['yontem']=='sendVideo' and 'uzun%20film' in c['govde'].get('video','') and c['govde']['caption'].split()[-1].split('/')[0]==c['govde']['caption'].split()[-1].split('/')[1] for c in k)" && echo "  GEÇTİ: son bölüm gönderildi" || { kayit; kaldi "video bölümleri gönderilmedi"; }
+kayit | python3 -c "
+import json,sys
+v=[c for c in json.load(sys.stdin) if 'uzun%20film' in c['govde'].get('video','')]
+for c in v: print('  ', c['govde']['video'].rsplit('/',1)[1], c['video_boyut'], c['govde'].get('duration'), c['govde']['caption'].replace(chr(10),' | '))
+n=len(v)
+assert n>=3, 'bölüm sayısı az'
+assert all(c['yontem']=='sendVideo' and c['video_var'] and 0<c['video_boyut']<=3000000 for c in v), 'bölüm boyutu'
+assert [c['govde']['caption'].split()[-1] for c in v]==[f'{i}/{n}' for i in range(1,n+1)], 'sıra'
+assert abs(sum(c['govde']['duration'] for c in v)-20)<=n, 'toplam süre'
+" && echo "  GEÇTİ: bölümlerin boyutu, sırası ve toplam süresi doğru" || kaldi "bölümler hatalı"
+bekle 1 "not any(c['yontem']=='sendDocument' and 'uzun%20film' in c['govde'].get('document','') for c in k)" && echo "  GEÇTİ: .001 parçası gönderilmedi" || kaldi "belge gönderildi"
+sleep 2
+[ -z "$(find "$T/veri/telegram/parca" -mindepth 1 2>/dev/null)" ] && echo "  GEÇTİ: bölüm kalmadı" || kaldi "bölüm dosyası kaldı"
+[ -f "$T/Sunucu/Belgeler/uzun film.mkv" ] && echo "  GEÇTİ: panelden gönderilen asıl video yerinde" || kaldi "asıl video silindi"
 
 echo "-- Kapatma"
 curl $A -X POST -H 'Content-Type: application/json' -d '{"aktif":false}' $API/api/telegram/ayar | grep -q tamam || kaldi "kapatma"
