@@ -9,7 +9,8 @@ Son güncelleme: 2026-12-05. Bu dosya, işi devralan oturumun nereden devam edec
 - İş: 2 GB üstü videolar oynatılabilir MP4 bölümleri halinde gider (.001 yerine).
 - Doğrulandı: birim testleri, clippy, CI'da sahte Bot API ile bölme testi (MKV + AC-3), Android derleme, emülatör testi (ilk denemede oom kontrolü yarışa düştü, ikincide geçti).
 - Doğrulanmadı: gerçek telefon ve gerçek Telegram.
-- Sıradaki: kullanıcı CI paketini telefona kurup dener; çalışırsa PR main'e birleştirilir (CI yayınlar). Denemeden birleştirme.
+- 2026-12-24: kullanıcı onayıyla telefonda denenmeden yayınlandı (v0.9.20, main 08c29da, CI geçti).
+- Sıradaki: kullanıcı panelden günceller, gerçek Telegram'da bölümlerin oynamasını ve sesini dener.
 
 ## Şu an (2026-12-05)
 
